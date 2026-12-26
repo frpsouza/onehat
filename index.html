@@ -212,7 +212,7 @@ cv.addEventListener('pointermove', e => {
   const dx = e.clientX - grab.x, dy = e.clientY - grab.y;
   if (Math.max(Math.abs(dx), Math.abs(dy)) < 26) return;
   grab.done = true;        // um gesto = uma ação
-  if (Math.abs(dx) > Math.abs(dy)) { if (dx < 0) act('next'); } else if (dy < 0) act('hat');
+  if (Math.abs(dx) > Math.abs(dy)) { if (dx < 0) act('next'); } else if (dy > 0) act('hat');
 });
 cv.addEventListener('pointerup', e => {
   if (!grab || e.pointerId !== grab.id) return;
@@ -321,7 +321,7 @@ function draw() {
     karaoke(low + 30);
     if (score < 4) {       // dicas só no começo
       const hat = person(index).hat;
-      center(usedTouch ? (hat ? 'DESLIZE PARA A ESQUERDA' : 'DESLIZE PARA CIMA') : (hat ? 'SETA DIREITA: PASSAR' : 'SETA BAIXO OU X: CHAPÉU'), low + 44, '7');
+      center(usedTouch ? (hat ? 'DESLIZE PARA A ESQUERDA' : 'DESLIZE PARA BAIXO') : (hat ? 'SETA DIREITA: PASSAR' : 'SETA BAIXO OU X: CHAPÉU'), low + 44, '7');
     }
   } else {
     if (time - overAt > 1.3) board(R);      // antes disso dá para ver o erro
@@ -341,7 +341,7 @@ function board(R) {        // quadro com os 5 melhores
   }
 }
 function help(y) {
-  const rows = usedTouch ? [['SEM CHAPÉU', 'DESLIZE P/ CIMA'], ['COM CHAPÉU', 'P/ ESQUERDA']]
+  const rows = usedTouch ? [['SEM CHAPÉU', 'DESLIZE P/ BAIXO'], ['COM CHAPÉU', 'P/ ESQUERDA']]
                          : [['SEM CHAPÉU', 'SETA BAIXO OU X'], ['COM CHAPÉU', 'SETA DIREITA']];
   const x = Math.round(W / 2 - 53);
   rows.forEach(([a, b], i) => { text(a, x, y + i * 11, 'e'); text(b, x + 47, y + i * 11, '7'); });

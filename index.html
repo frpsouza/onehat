@@ -34,13 +34,14 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:pi
 <script>
 'use strict';
 // ---------- Ajustes de jogo ----------
-const VERSION = 'V18';                                      // aparece na abertura; aumentar a cada publicação
+const VERSION = 'V19';                                      // aparece na abertura; aumentar a cada publicação
 const HAT_CHANCE = 0.42;                                   // chance de já vir de chapéu
 const timeLimit = s => Math.max(0.8, 4 * 0.96 ** s);       // segundos que o carrossel leva por personagem
 const TICKS = 4;                                           // tic-tacs por personagem
 const waveSize = w => Math.min(16, 6 + w * 2);            // bonecos por encomenda: 8, 10, 12, 14, 16...
 const level = () => (wave - 1) * 5 + done;                 // cada wave começa mais devagar do que a anterior terminou, e mais rápida do que começou
 const FAST = [[.4, 30], [.6, 20], [.9, 10]];               // bônus de rapidez: [até quantos segundos, pontos]
+const SLEIGH_EVERY = 8;                                     // a cada quantas waves o trenó sai para entregar
 const TOP_MIN = 1000;                                      // pontos mínimos para entrar no top 5
 const PT_SWIPE = 50, PT_HAT = 30, PT_AUTO = 20;            // já tinha chapéu e passou na mão | colocou o chapéu | já tinha e saiu sozinho
 const tempo = s => Math.min(250, 150 + s * 2);             // BPM da música
@@ -262,6 +263,146 @@ function next(why = 'FICOU SEM CHAPÉU!') {
   if (index >= waveEnd) return endWave();
   fill();
 }
+// ---------- A cada 8 waves: o trenó sai para entregar ----------
+const DEER = [bake('...........4..4.4... ...........44.444... ............4444.... ............444..... .............4444... ............441444.. ............4444448. ............444444.. ...........4444..... 7.444444444444...... 74444444444444...... .4444444444488...... .4444444444484...... .444.777.44484...... .44......444........ .44.......44........ .4........4......... .2........2.........'.split(' ')),
+              bake('...........4..4.4... ...........44.444... ............4444.... ............444..... .............4444... ............441444.. ............4444448. ............444444.. ...........4444..... 7.444444444444...... 74444444444444...... .4444444444488...... .4444444444484...... .444.777444484...... 444......4444....... 44.........44....... 4...........44...... 2............2......'.split(' '))];
+const SLEIGH = bake('a8................................ 888............................... 888...........................88.. 8888.........................8888. 88888.......................88.88. 888888888888888888888888888888.88. aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.... .8888888888888888888888888888..... .888a888a888a888a888a888a8888..... ..88888888888888888888888888...... ...222222222222222222222222....... ......6.........6........6.....6.. ......6.........6........6....66.. 66666666666666666666666666666666..'.split(' '));
+const NICK = [bake('....888..... ..888888.... 77.888888... 77777777777. ...fffff.... ...ff1ff1... ...ffffffe.. ...777777... ..7777777... .888777788.. 888887778888 888888788888 888888888888 000000aa0000 .8888888888. .888....888. .000....000. .000....0000'.split(' ')),
+              bake('....888..... ..888888.... 77.888888... 77777777777. ...fffff.... ...ff1ff1... ...ffffffe.. ...777777... ..7777777... .888777788.. 888887778888 888888788888 888888888888 000000aa0000 .8888888888. ..888..888.. ..000.000... ..0000000...'.split(' '))];
+const MINI = bake('...4.4.4... ....444.... ...88888... ...44444... .444444444. 44444a44444 4444aaa4444 444aaaaa444 4444a4a4444 44444444444 .444444444.'.split(' '));
+// instantes da cena: carrega, sobe no trenó, decola, voa, vai embora, faixa
+const S0 = .7, TRIP = .95, S_HOP = S0 + TRIP * 4, S_OFF = S_HOP + 1.3, S_FLY = S_OFF + 2, S_EXIT = S_FLY + 5.4, S_BAN = S_EXIT + 1.7, S_END = S_BAN + 1.6;
+const PILE = [[0, 0], [7, 0], [13, 0], [2, 7], [10, 7], [6, 7], [3, 14], [9, 14]];       // onde cada saco fica no trenó
+const SPEED = 52, LOT = 44, DROP = () => W / 2 - 4;                                                               // velocidade do voo e distância entre casas
+const preview = new URLSearchParams(location.search).has('treno');                        // ?treno abre direto nesta cena
+let sleighT = 0, sleighEv = 0, bell = 0;
+const snowfall = Array.from({length: 90}, (_, i) => ({x: Math.random(), y: Math.random(), v: 14 + (i % 3) * 13, z: i % 3}));
+const stars = Array.from({length: 46}, () => ({x: Math.random(), y: Math.random() * .62, p: Math.random() * 6}));
+function startSleigh() {
+  state = 'sleigh'; sleighT = time; sleighEv = 0; bell = 0; deco = []; bits2 = []; pops = []; folk = new Map();
+  live.textContent = 'Encomendas completas! O Papai Noel carrega o trenó e sai voando com duas renas para entregar os presentes.';
+}
+const landAt = n => S_FLY + (n * LOT + 19 + 90 - DROP()) / SPEED;                   // quando o presente cai na chaminé da casa n
+const firstHouse = () => Math.ceil((DROP() - 109 + SPEED * 1.1) / LOT);
+const SLEIGH_EVENTS = [
+  ...[0, 1, 2, 3].map(i => [S0 + TRIP * i + .55, () => { tone(130, .12, 'triangle', .12, 60); tone(midi(67 + i * 2), .09, 'square', .035, 0, .03); }]),
+  [S_HOP + .45, () => { for (let i = 0; i < 3; i++) tone(230, .22, 'sawtooth', .06, 150, i * .28); }],
+  [S_OFF, () => { tone(200, 1.4, 'triangle', .07, 900); [67, 71, 74, 79, 83, 86].forEach((n, i) => tone(midi(n), .12, 'square', .035, 0, .3 + i * .11)); }],
+  [S_EXIT + .1, () => tone(500, 1.3, 'triangle', .05, 1500)],
+  [S_BAN, () => [72, 76, 79, 84].forEach((n, i) => tone(midi(n), .14, 'square', .045, 0, i * .08))],
+];
+function updateSleigh() {
+  const t = time - sleighT;
+  while (sleighEv < SLEIGH_EVENTS.length && t >= SLEIGH_EVENTS[sleighEv][0]) SLEIGH_EVENTS[sleighEv++][1]();
+  if (t > S_OFF && t < S_BAN && t - S_OFF > bell * .2) { tone(bell % 2 ? 2637 : 3136, .08, 'triangle', .02); bell++; }      // guizos
+  if (t >= S_END) preview && !points ? toTitle() : nextWave();
+}
+function disk(c, cx, cy, q) { g.fillStyle = c; for (let y = -q; y <= q; y++) { const w = Math.floor(Math.sqrt(q * q - y * y)); g.fillRect(Math.round(cx) - w, Math.round(cy) + y, w * 2 + 1, 1); } }
+function nightSky(gy, mx, my, mr) {
+  ['#080d22', '#0d1531', '#131e44', '#1d2b53'].forEach((c, i) => { g.fillStyle = c; g.fillRect(-4, Math.floor(gy * i / 4) - (i ? 0 : 4), W + 8, Math.ceil(gy / 4) + 6); });
+  for (const o of stars) { if (!calm.matches && Math.sin(time * 3 + o.p) > .75) continue; g.fillStyle = PAL[o.p > 4 ? 'a' : o.p > 2 ? '7' : 'd']; g.fillRect(Math.round(o.x * W), Math.round(o.y * H), 1, 1); }
+  disk('#24366b', mx, my, mr + 5); disk(PAL.a, mx, my, mr); disk('#fff6a8', mx - 1, my - 1, mr - 3);
+  for (const [x, y, q] of [[-.4, -.3, .2], [.3, .1, .26], [-.15, .5, .16], [.45, -.5, .1]]) disk('#f3dc4a', mx + x * mr, my + y * mr, Math.max(1, Math.round(q * mr)));
+}
+function hills(y, amp, scroll, c, cap) {
+  for (let x = -4; x < W + 4; x++) { const h = Math.round(Math.sin((x + scroll) * .043) * amp + Math.sin((x + scroll) * .019 + 2) * amp * 1.3); g.fillStyle = c; g.fillRect(x, y - h, 1, H); if (cap) { g.fillStyle = cap; g.fillRect(x, y - h, 1, 2); } }
+}
+function pine(x, y, h) { for (let i = 0; i < h; i++) { const w = 1 + Math.floor((i % (h / 3 | 0)) * .8 + i * .28); g.fillStyle = PAL[i % (h / 3 | 0) < 2 ? '7' : '3']; g.fillRect(Math.round(x) - w, y - h + i, w * 2 + 1, 1); } g.fillStyle = PAL[4]; g.fillRect(Math.round(x) - 1, y, 3, 3); }
+function drawSnow() {
+  for (const f of snowfall) {
+    const x = ((f.x * W + Math.sin(time + f.x * 9) * 4 - time * (6 + f.z * 6)) % W + W) % W, y = (f.y * H + time * f.v) % H;
+    g.fillStyle = PAL[f.z ? '7' : '6']; g.fillRect(Math.round(x), Math.round(y), f.z === 2 ? 2 : 1, f.z === 2 ? 2 : 1);
+  }
+}
+function team(x, y, sacks, seated, run, lift = 0) {       // trenó, carga, Noel e duas renas; x, y = canto de baixo à esquerda
+  const at = dx => Math.round(y - dx * lift), fr = run ? Math.floor(time * 9) % 2 : 0, S = (im, dx, dy) => g.drawImage(im, Math.round(x + dx), at(dx) - im.height + dy);
+  for (let i = 0; i < sacks; i++) S(MINI, 1 + PILE[i][0], -6 - PILE[i][1]);
+  if (seated) S(NICK[0], 19, -4);
+  S(SLEIGH, 0, 0);
+  g.fillStyle = PAL.a; for (let i = 30; i < 72; i += 2) g.fillRect(Math.round(x + i), at(i) - 11 + Math.round(Math.sin((i - 30) / 42 * Math.PI) * 2), 2, 1);       // rédeas
+  S(DEER[fr], 38, 0); S(DEER[1 - fr], 60, 0);
+}
+function groundScene(t) {        // pátio da fábrica
+  const ox = Math.round(W / 2 - 65), gy = Math.round(H * .74), px = (a, b, k) => a + (b - a) * clamp(k, 0, 1);
+  nightSky(gy, ox + 96, Math.round(gy * .3), Math.round(Math.min(22, gy * .16)));
+  hills(gy - 16, 5, 40, '#25366b', '#5a6ea8');
+  for (const [x, h] of [[-34, 27], [48, 21], [66, 27], [116, 24], [140, 30], [165, 22]]) pine(ox + x, gy - 2, h);
+  g.fillStyle = PAL[7]; g.fillRect(-4, gy, W + 8, H); g.fillStyle = '#c9d6f2'; g.fillRect(-4, gy + 9, W + 8, H); g.fillStyle = PAL[7]; for (let x = -4; x < W + 4; x += 9) g.fillRect(x, gy + 9, 5, 2);
+  const bx = ox - 62, by = gy - 58;                             // fábrica
+  g.fillStyle = PAL[2]; g.fillRect(bx, by, 88, 58); g.fillStyle = '#93305f'; for (let y = 0; y < 58; y += 6) for (let x = (y / 6 & 1) * 5; x < 88; x += 10) g.fillRect(bx + x, by + y, Math.min(8, 88 - x), 4);
+  g.fillStyle = PAL[2]; g.fillRect(bx + 66, by - 20, 10, 20); g.fillStyle = PAL[7]; g.fillRect(bx + 64, by - 22, 14, 4); g.fillRect(bx - 3, by - 5, 94, 6); for (let x = 0; x < 94; x += 7) g.fillRect(bx - 3 + x, by + 1, 3, 2 + (x * 5) % 4);
+  if (!calm.matches) for (let i = 0; i < 4; i++) { const k = (time * .4 + i / 4) % 1; g.fillStyle = PAL[k < .5 ? '6' : 'd']; const z = 3 + Math.floor(k * 4); g.fillRect(Math.round(bx + 69 + k * 12), Math.round(by - 24 - k * 22), z, z); }
+  for (const x of [8, 34]) { g.fillStyle = PAL[4]; g.fillRect(bx + x, by + 14, 16, 16); g.fillStyle = PAL.a; g.fillRect(bx + x + 2, by + 16, 12, 12); g.fillStyle = PAL[4]; g.fillRect(bx + x + 7, by + 16, 2, 12); }
+  g.fillStyle = PAL[4]; g.fillRect(bx + 64, gy - 30, 22, 30); g.fillStyle = PAL[9]; g.fillRect(bx + 66, gy - 28, 18, 28); g.fillStyle = PAL.a; g.fillRect(bx + 68, gy - 26, 14, 26);     // porta aberta
+  for (let i = 0; i < 9; i++) { g.fillStyle = PAL['8bca'[(i + Math.floor(beat)) % 4]]; g.fillRect(bx + 4 + i * 10, by + 5 + (i % 2) * 2, 2, 2); }
+  // elfo dando tchau
+  const wave_ = t > S_HOP && !calm.matches ? Math.round(Math.abs(Math.sin(time * 9)) * 2) : 0;
+  g.drawImage(ELF, ox + 5, gy - 20 - wave_ + 4); if (t > S_HOP) { g.fillStyle = PAL[3]; g.fillRect(ox + 19, gy - 13 - wave_, 2, 5); g.fillStyle = PAL.f; g.fillRect(ox + 19 + (wave_ > 1 ? 1 : 0), gy - 15 - wave_, 2, 2); }
+  const fly = clamp((t - S_OFF) / (S_FLY - S_OFF), 0, 1), dx = fly * fly * (W * .5 + 90), dy = Math.pow(fly, 2.4) * gy * .75, x0 = ox + 36, base = gy + 5;
+  const loaded = clamp(Math.floor((t - S0 - .55) / TRIP) + 1, 0, 4) * 2;
+  team(x0 + dx, base - dy, t < S0 ? 0 : loaded, t > S_HOP + .4, t > S_OFF - .5, Math.min(.35, fly * 1.1));
+  if (fly > 0) for (let i = 0; i < 12; i++) { const k = (time * 1.6 + i / 12) % 1; g.fillStyle = PAL['a7c'[i % 3]]; g.fillRect(Math.round(x0 + dx - k * 34), Math.round(base - dy - 4 + Math.sin(i * 3) * 6 + k * 8), 2, 2); }
+  if (t < S_HOP + .4) {                                         // Noel vai e volta, dois sacos por vez
+    const u = clamp((t - S0) / TRIP, 0, 3.999), n = Math.floor(u), f = (u - n) * TRIP, A = ox + 14, B = ox + 30;
+    let x = t < S0 ? A : f < .5 ? px(A, B, f / .5) : f < .62 ? B : px(B, A, (f - .62) / .33), y = gy + 5;
+    if (t >= S_HOP) { const k = clamp((t - S_HOP) / .4, 0, 1); x = px(A, x0 + 19, k); y = gy + 5 - Math.sin(k * Math.PI) * 26 - k * 4; }
+    const moving = t < S_HOP && (f < .5 || f > .62), Y = Math.round(y - (moving ? Math.abs(Math.sin(t * 20)) * 2 : 0));
+    g.drawImage(NICK[moving ? Math.floor(t * 9) % 2 : 0], Math.round(x), Y - 18);
+    if (t < S_HOP && t > .2) {
+      const k = f < .5 ? 0 : clamp((f - .5) / .12, 0, 1);      // sacos saem das costas e pulam para o trenó
+      if (t < S0 || f < .55) for (let i = 0; i < 2; i++) g.drawImage(MINI, Math.round(x - 3 + k * 10), Math.round(Y - 25 - i * 8 - Math.sin(k * Math.PI) * 8));
+    }
+  }
+  const cap = t < S_HOP ? 'CARREGANDO O TRENÓ' : t < S_OFF ? 'HO HO HO!' : 'BOA VIAGEM, NOEL!';
+  center(cap, gy + 21, '2'); if (t < S_HOP) center(`${loaded}/8 SACOS`, gy + 31, '1');
+}
+function house(x, gy, n, lit) {
+  x = Math.round(x); g.fillStyle = PAL['425'[((n % 3) + 3) % 3]]; g.fillRect(x + 3, gy - 17, 24, 17);
+  g.fillStyle = PAL[2]; g.fillRect(x + 17, gy - 34, 5, 12); g.fillStyle = PAL[7]; g.fillRect(x + 16, gy - 35, 7, 2);
+  for (let i = 0; i < 12; i++) { g.fillStyle = PAL[i < 9 ? '7' : '6']; g.fillRect(x + 14 - Math.round(i * 1.25), gy - 28 + i, 2 + Math.round(i * 2.5), 1); }
+  g.fillStyle = PAL[lit ? 'a' : 1]; g.fillRect(x + 6, gy - 13, 6, 6); g.fillRect(x + 18, gy - 13, 6, 6); g.fillStyle = PAL[0]; g.fillRect(x + 13, gy - 9, 4, 9);
+  if (lit) { g.fillStyle = 'rgba(255,236,39,.18)'; g.fillRect(x + 3, gy - 16, 12, 12); g.fillRect(x + 15, gy - 16, 12, 12); }
+}
+function flyScene(t) {           // voo sobre a vila, presentes nas chaminés
+  const gy = Math.round(H * .86), run = (t - S_FLY) * SPEED, out = clamp((t - S_EXIT) / (S_BAN - S_EXIT), 0, 1);
+  const mr = Math.round(Math.min(W * .24, H * .15, 40)), mx = Math.round(W / 2 + Math.min(34, W * .18)), my = Math.round(H * .27);
+  nightSky(gy, mx, my, mr);
+  hills(gy - 26, 6, run * .25, '#1b2850', '#4a5d99'); hills(gy - 12, 4, run * .5, '#25366b', '#7f92c9');
+  for (let i = Math.floor(run * .8 / 37) - 1; i * 37 - run * .8 < W + 20; i++) pine(i * 37 - run * .8 + 8, gy - 1, 15 + (i * 7 % 3 + 3) % 3 * 4);
+  g.fillStyle = PAL[7]; g.fillRect(-4, gy - 1, W + 8, H); g.fillStyle = '#c9d6f2'; g.fillRect(-4, gy + 8, W + 8, H);
+  const tx = W / 2 - 41 + (calm.matches ? 0 : Math.sin(time * 1.3) * 4), ty = H * .47 + (calm.matches ? 0 : Math.sin(time * 2.2) * 5), first = firstHouse();
+  let gone = 0;
+  for (let n = Math.floor((run - 90 - W) / LOT); n * LOT + 90 - run < W + 10; n++) {
+    const x = n * LOT + 90 - run, land = landAt(n), mine = n >= first && land < S_EXIT + .6;
+    if (x > -34) house(x, gy, n, n < first || t >= land && mine);
+    if (!mine) continue;
+    if (t > land - 1.1) gone++;
+    const k = (t - land + 1.1) / 1.1;
+    if (k > 0 && k < 1) {                                       // presente de paraquedas
+      const X = Math.round(tx + 4 + (x + 19 - tx - 4) * k), Y = Math.round(ty - 6 + (gy - 36 - ty + 6) * k * (.55 + .45 * k));
+      g.fillStyle = PAL['8bc'[((n % 3) + 3) % 3]]; g.fillRect(X - 5, Y - 15, 11, 3); g.fillRect(X - 3, Y - 17, 7, 2); g.fillStyle = PAL[6]; g.fillRect(X - 5, Y - 12, 1, 3); g.fillRect(X + 5, Y - 12, 1, 3); g.fillRect(X - 3, Y - 9, 1, 2); g.fillRect(X + 3, Y - 9, 1, 2);
+      gift(g, X - 4, Y + 1, 9, 7, 'c8b'[((n % 3) + 3) % 3], 'a7a'[((n % 3) + 3) % 3]);
+    } else if (t >= land && t < land + .6) for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283, q = (t - land) * 30; g.fillStyle = PAL['a7e'[i % 3]]; g.fillRect(Math.round(x + 19 + Math.cos(a) * q), Math.round(gy - 38 + Math.sin(a) * q * .7 - 4), 2, 2); }
+  }
+  const e = out * out, k = 1 - out * .72, X = tx + e * (W * .55 + 40), Y = ty - e * H * .36 - Math.sin(out * Math.PI) * 8;
+  if (out < 1) {
+    for (let i = 0; i < 16; i++) { const q = (time * 1.1 + i / 16) % 1; g.fillStyle = PAL['a7ca'[i % 4]]; const z = q < .5 ? 2 : 1; g.fillRect(Math.round(X - q * 46 * k), Math.round(Y - 5 + Math.sin(i * 5 + time) * 6 * k + q * 7 + (out ? q * 20 * out : 0)), z, z); }
+    g.save(); g.translate(Math.round(X), Math.round(Y)); g.scale(k, k); team(0, 0, Math.max(1, 8 - gone), true, true, .08 + out * .25); g.restore();
+  }
+  if (t < S_EXIT) center('ENTREGANDO OS PRESENTES', gy + 13, '2'); else if (t < S_BAN) ribbon('PRESENTES ENTREGUES!', 14);
+  if (t >= S_BAN) {
+    ribbon(preview && !points ? 'FELIZ NATAL!' : 'WAVE ' + (wave + 1), Math.round(H * .3), preview && !points ? 2 : 3);
+    if (!(preview && !points)) { center('NOVA ENCOMENDA', Math.round(H * .3) + 36, 'a'); center(waveSize(wave + 1) + ' BONECOS', Math.round(H * .3) + 46, '7'); }
+  }
+}
+function drawSleigh() {
+  const t = time - sleighT;
+  if (t < S_FLY) groundScene(t); else flyScene(t);
+  drawSnow();
+  const dark = Math.max(1 - t / .35, 1 - Math.abs(t - S_FLY) / .3, (t - S_END + .25) / .25);      // escurece entre as cenas
+  if (dark > 0) { g.fillStyle = `rgba(0,0,0,${Math.min(1, dark)})`; g.fillRect(-4, -4, W + 8, H + 8); }
+}
+
 // ---------- Demo da abertura: o jogo se joga sozinho e ensina as regras ----------
 // at = instante do gesto; go = quando a fila anda; end = fim do passo; dir = sentido da mãozinha
 const DEMO = [
@@ -346,6 +487,7 @@ function updateWave(dt) {
   }
   if (!tied && t >= partyAt()) { tied = true; party(); }
   for (const d of deco) { d.y += d.v * dt; if (d.y > H + 40 && t < leaveAt()) { d.y = -40; d.x = Math.random() * W; } }
+  if (wave % SLEIGH_EVERY === 0 && t >= bannerAt()) return startSleigh();
   if (t >= waveOver()) nextWave();
 }
 const BONUS_SHOW = .8, bonusOn = () => state !== 'over' && time - bonus.t < BONUS_SHOW;
@@ -425,6 +567,7 @@ function act(kind) {       // 'next' | 'hat' | 'go'
   wake();
   if (state === 'play') { elfT = time; elfK = kind; if (kind === 'next') next(); else if (kind === 'hat') giveHat(); }
   else if (state === 'wave') { if (tied && time - waveT > partyAt() + 1 && time - waveT < leaveAt()) waveT = time - leaveAt(); }      // tocar durante a festa adianta a próxima wave
+  else if (state === 'sleigh') { const t = time - sleighT; if (t > 1 && t < S_EXIT) { sleighT = time - S_EXIT; sleighEv = SLEIGH_EVENTS.length - 2; } }      // tocar pula para o final da cena
   else if (naming()) return;
   else if (state === 'title' || time - overAt > hold()) start();
 }
@@ -753,6 +896,7 @@ function karaoke(y) {      // bolinha pulando na letra, no ritmo da música
 function draw() {
   g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false;
   if (shake > 0) g.translate(Math.round((Math.random() - .5) * 6), Math.round((Math.random() - .5) * 6));
+  if (state === 'sleigh') return drawSleigh();
   backdrop();
   const R = ring();
   if (boss()) { drawClaw(R); drawBoss(R); }
@@ -832,6 +976,7 @@ function update(dt) {
   else if (state === 'over' && time - overAt > hold() + BACK) toTitle();
   if (state === 'title') updateDemo(dt);
   else if (state === 'wave') updateWave(dt);
+  else if (state === 'sleigh') updateSleigh();
   else {
     if (state === 'play') {
       const n = Math.floor(ticks); ticks += dt * TICKS / timeLimit(level());
@@ -849,7 +994,7 @@ function update(dt) {
     pos += (goal - pos) * (1 - Math.exp(-dt * 20));
     }
   }
-  const cx = state === 'wave' ? W / 2 : clamp(lineX(index - pos), 24, W - 24);
+  const cx = state === 'wave' || state === 'sleigh' ? W / 2 : clamp(lineX(index - pos), 24, W - 24);
   clawX += (cx - clawX) * (1 - Math.exp(-dt * 18));
   for (const [i, p] of folk) p.big = (p.big || 0) + ((i === index) - (p.big || 0)) * (1 - Math.exp(-dt * 16));
   for (const b of bits2) { b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 220 * dt; b.life -= dt; }
@@ -858,6 +1003,7 @@ function update(dt) {
   pops = pops.filter(p => p.life > 0);
 }
 fill();
+if (preview) { wave = SLEIGH_EVERY; startSleigh(); }
 let prev = performance.now();
 requestAnimationFrame(function loop(now) {
   update(clamp((now - prev) / 1000, 0, 0.05)); prev = now; draw();

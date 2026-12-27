@@ -34,6 +34,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:pi
 <script>
 'use strict';
 // ---------- Ajustes de jogo ----------
+const VERSION = 'V10';                                      // aparece na abertura; aumentar a cada publicação
 const HAT_CHANCE = 0.42;                                   // chance de já vir de chapéu
 const timeLimit = s => Math.max(0.8, 4 * 0.96 ** s);       // segundos que o carrossel leva por personagem
 const TICKS = 4;                                           // tic-tacs por personagem
@@ -141,7 +142,7 @@ function musicStep(st) {
 let state = 'title', index = 0, pos = 0, score = 0, clock = 0, reason = '';   // score = personagens atendidos (define a velocidade)
 let points = 0, top5 = [], rank = -1, pops = [];
 let beat = 0, lastStep = -1, bpm = 150, time = 0, overAt = 0, shake = 0, ticks = 0, usedTouch = matchMedia('(pointer:coarse)').matches;
-let okT = -9, streak = 0, elfT = -9, elfK = '', landedBoss = false, overPos = 0, folk = new Map(), bits2 = [], recent = [], runHat = null, runLen = 0;
+let clawX = 0, clawT = -9, okT = -9, streak = 0, elfT = -9, elfK = '', landedBoss = false, overPos = 0, folk = new Map(), bits2 = [], recent = [], runHat = null, runLen = 0;
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
 try {
   const saved = JSON.parse(localStorage.getItem('hat-top5-v2') || 'null');
@@ -176,7 +177,7 @@ function person(i) {
 const gap = () => clamp(Math.round(W * 0.44), 56, 90), span = () => Math.ceil(W / 2 / gap()) + 1;   // distância na fila e quantos cabem de cada lado
 function fill() { const n = span(); for (let i = index - n; i <= index + n + 2; i++) person(i); for (const k of folk.keys()) if (k < index - n - 1) folk.delete(k); }
 function start() {
-  folk = new Map(); runHat = null; runLen = 0; index = 0; pos = -1; score = 0; clock = 0; ticks = 0; points = 0; streak = 0; okT = -9; rank = -1; pops = []; reason = '';
+  folk = new Map(); runHat = null; runLen = 0; index = 0; pos = -1; score = 0; clock = 0; ticks = 0; points = 0; streak = 0; okT = -9; clawT = -9; rank = -1; pops = []; reason = '';
   for (let i = -span() - 1; i < 0; i++) folk.set(i, {kind: nextKind(), hat: true, color: '8', put: -9, extra: -9, happy: 0, landed: true});
   for (let i = 0; i <= span(); i++) person(i);
   state = 'play'; bpm = tempo(0); beat = 0; lastStep = -1;
@@ -187,7 +188,8 @@ function lose(why) {
   state = 'over'; reason = why; overAt = time; overPos = pos; landedBoss = false; shake = calm.matches ? 0 : 0.4;
   saveScore();
   tone(330, 0.18, 'sawtooth', 0.06, 200); tone(220, 0.5, 'sawtooth', 0.06, 60, 0.18);
-  if (person(index).hat) for (let i = 0; i < 9; i++) tone(150 + (i * 53) % 90, 0.13, 'sawtooth', 0.07, 80 + (i * 37) % 50, 1.15 + i * 0.17);   // bronca
+  if (person(index).hat) for (let i = 0; i < 9; i++) tone(150 + (i * 53) % 90, 0.13, 'sawtooth', 0.07, 80 + (i * 37) % 50, 1.65 + i * 0.17);   // bronca
+  if (person(index).hat) for (let i = 0; i < 6; i++) tone(70 + i * 4, 0.1, 'square', 0.03 + i * 0.012, 35, 0.42 + i * 0.18);   // passos chegando
   else for (let i = 0; i < 4; i++) tone(620 - i * 50, 0.3, 'triangle', 0.09, 380 - i * 40, 0.7 + i * 0.42);   // buá, buá
   live.textContent = `${why} ${person(index).hat ? 'O Papai Noel ficou bravo com você. ' : ''}Fim de jogo, ${points} pontos. Recorde: ${hi()}.`;
 }
@@ -210,6 +212,7 @@ function next(why = 'FICOU SEM CHAPÉU!') {
 function giveHat() {
   const p = person(index);
   if (!p.landed) return;      // o gorro ainda está no ar
+  clawT = time; p.fx = clawX;
   if (p.hat) { p.extra = time; return lose('JÁ TINHA CHAPÉU!'); }
   p.hat = true; p.put = time; p.landed = false; earn(PT_HAT);
   tone(300, 0.12, 'square', 0.04, 800);
@@ -217,7 +220,7 @@ function giveHat() {
 function act(kind) {       // 'next' | 'hat' | 'go'
   wake();
   if (state === 'play') { elfT = time; elfK = kind; if (kind === 'next') next(); else if (kind === 'hat') giveHat(); }
-  else if (state === 'title' || time - overAt > (boss() ? 1.6 : 0.7)) start();
+  else if (state === 'title' || time - overAt > (boss() ? 2 : 0.7)) start();
 }
 
 // ---------- Controles ----------
@@ -303,7 +306,7 @@ function paintScene() {
   }
   box(FLOOR, 0, b + 12, W, H);                                   // piso
   for (let y = b + 12, r = 0; y < H; y += 10, r++) for (let x = (W >> 1) % 20 - 20 + (r & 1) * 10; x < W; x += 20) box(TILE, x, y, 10, 10);
-  const f = R.ef, L = Math.round(R.ex) - 46, right = W / 2 + (R.under ? 44 : 74);      // presentes prontos nos cantos
+  const f = R.ef, L = Math.round(R.ex) - 46, right = R.under ? R.ex + 46 : W / 2 + 74;      // presentes prontos nos cantos
   for (let x = L - 14, i = 0; x > -16; x -= 17, i++) { gift(q, x, f, 14, 13 + i % 2 * 4, 'c8e'[i % 3], 'a7b'[i % 3]); if (i % 2 === 0) gift(q, x + 2, f - 16, 10, 8, '8bc'[i % 3], '7ae'[i % 3]); }
   for (let x = Math.round(right), i = 0; x < W + 2; x += 17, i++) { gift(q, x, f, 14, 15 - i % 2 * 4, 'b2c'[i % 3], '8a7'[i % 3]); if (i % 2 === 0) gift(q, x + 2, f - 18, 10, 8, 'e9b'[i % 3], '7c8'[i % 3]); }
   scene = c;
@@ -333,7 +336,7 @@ function backdrop() {
     g.fillStyle = k < .5 ? PAL[6] : PAL.d; const z = 2 + Math.floor(k * 4);
     g.fillRect(Math.round(W / 2 + s * (55 + k * 10)), Math.round(R.top - 19 - k * 14), z, z);
   }
-  const wide = W >= 200, y0 = wide ? 1 : Math.max(R.top + 26, R.base - 104);                    // pisca-pisca
+  const wide = W >= 200, y0 = wide ? 1 : R.rail + 3;                    // pisca-pisca
   for (let x = 0, n = 0; x < W; x++) {
     const p = ((x - W / 2) % 32 + 32) % 32 / 32, y = Math.round(y0 + Math.sin(p * Math.PI) * 5);
     g.fillStyle = PAL[3]; g.fillRect(x, y, 1, 1);
@@ -343,7 +346,7 @@ function backdrop() {
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 function ring() {          // base = topo da esteira; under = elfo embaixo da esteira, com os textos depois dele
   const under = H >= 204, base = under ? Math.min(Math.round(H * 0.64), H - 98) : Math.round(H * 0.6);
-  return {base, under, tx: base + (under ? 56 : 16), top: Math.max(4, base - 134), ex: under ? W / 2 : Math.max(24, W / 2 - 96), ef: base + 50};
+  return {base, under, tx: base + (under ? 56 : 16), top: W >= 200 && !under ? 16 : Math.max(4, base - 134), ex: under ? 22 : Math.max(24, W / 2 - 136), ef: base + 50, rail: base - 98};
 }
 const lineX = o => W / 2 + o * gap();   // o tempo é a posição: +0,5 (direita) acabou de chegar, -0,5 (esquerda) acabou
 function belt(R) {         // esteira andando da direita para a esquerda
@@ -363,13 +366,29 @@ function belt(R) {         // esteira andando da direita para a esquerda
   if (ok) g.fillRect(-4, b - 1, W + 8, 2);
   g.fillStyle = PAL[7]; for (let x = m(W / 2, 8) - 8; x < W + 8; x += 8) g.fillRect(x, b + 10, 4, 2);
 }
-function drawElf(R) {      // o jogador: joga os gorros e puxa a alavanca
-  const t = time - elfT, scared = boss() && time - overAt > .5, yay = elfK === 'next' && time - okT > .12 && time - okT < .55, toss = elfK === 'hat' && t < .3, pull = elfK === 'next' && t < .25;
+function drawClaw(R) {     // garra no trilho: acompanha o boneco da vez e solta o gorro
+  const t = time - clawT, y = R.rail;
+  g.fillStyle = PAL[5]; g.fillRect(-4, y, W + 8, 3); g.fillStyle = PAL[6]; g.fillRect(-4, y, W + 8, 1);
+  if (state === 'title' && R.rail < R.top + 30) return;
+  const open = t < .28, empty = t < .4, x = Math.round(clawX);
+  let up = t < .28 ? 0 : t < .4 ? (t - .28) / .12 : t < .55 ? 1 - (t - .4) / .15 : 0;       // sobe, pega outro gorro e desce
+  if (boss()) up = clamp((time - overAt - .3) / .2, 0, 1);
+  const hy = R.base - 76 - Math.round(up * 8), hub = hy - 9;                                 // hy = topo do gorro
+  g.fillStyle = PAL[6]; g.fillRect(x - 1, y + 3, 2, Math.max(0, hub - y - 3));
+  g.fillStyle = PAL[9]; g.fillRect(x - 8, y - 2, 16, 6); g.fillStyle = PAL[0]; g.fillRect(x - 6, y + 2, 3, 3); g.fillRect(x + 3, y + 2, 3, 3);
+  if (!empty) g.drawImage(HATS['8'], x - 10, hy, 20, 16);
+  g.fillStyle = PAL[9]; g.fillRect(x - 5, hub, 10, 4); g.fillStyle = PAL.a; g.fillRect(x - 5, hub, 10, 1);
+  for (const d of [-1, 1]) {
+    const arm = open ? [[5, 3], [8, 6], [11, 9], [13, 12], [14, 15]] : [[5, 3], [8, 6], [10, 9], [10, 12], [9, 15], [7, 18]];
+    for (const [ax, ay] of arm) { g.fillStyle = PAL[6]; g.fillRect(x + (d < 0 ? -ax - 1 : ax - 1), hub + ay, 2, 3); }
+  }
+}
+function drawElf(R) {      // o jogador: aperta o botão da garra e puxa a alavanca da esteira
+  const t = time - elfT, scared = boss() && time - overAt > .5, yay = elfK === 'next' && time - okT > .12 && time - okT < .55, toss = false, press = elfK === 'hat' && t < .25, pull = elfK === 'next' && t < .25;
   const x = Math.round(R.ex + (scared && !calm.matches ? Math.sin(time * 50) : 0)), f = R.ef, y = f - 40 - (toss ? Math.round(Math.sin(t / .3 * Math.PI) * 4) : yay ? Math.round(Math.abs(Math.sin((time - okT - .12) / .215 * Math.PI)) * 5) : 0);
-  for (let i = 0; i < 3; i++) g.drawImage(HATS['8'], Math.round(R.ex) - 39 + (i & 1), f - 11 - i * 5, 15, 12);     // pilha de gorros
   const px = Math.round(R.ex) + 22;                                                                             // painel com alavanca
   g.fillStyle = PAL[5]; g.fillRect(px, f - 13, 16, 13); g.fillStyle = PAL[6]; g.fillRect(px, f - 13, 16, 2);
-  g.fillStyle = PAL[Math.floor(beat) % 2 ? 'b' : '3']; g.fillRect(px + 3, f - 8, 3, 3); g.fillStyle = PAL[8]; g.fillRect(px + 10, f - 8, 3, 3);
+  g.fillStyle = PAL[Math.floor(beat) % 2 ? 'b' : '3']; g.fillRect(px + 3, f - 8, 3, 3); g.fillStyle = PAL[press ? 'a' : 8]; g.fillRect(px + 9, f - (press ? 8 : 9), 5, press ? 4 : 5);
   const lx = pull ? -5 : 3; g.fillStyle = PAL[7];
   for (let i = 0; i < 8; i++) g.fillRect(px + 7 + Math.round(lx * i / 8), f - 14 - i, 2, 1);
   g.fillStyle = PAL.a; g.fillRect(px + 6 + lx, f - 24, 4, 4);
@@ -380,22 +399,24 @@ function drawElf(R) {      // o jogador: joga os gorros e puxa a alavanca
   };
   arm(-1, toss || scared || yay);
   if (toss || scared || yay) arm(1, true);
+  else if (press) { g.fillStyle = PAL[3]; g.fillRect(x + 10, y + 27, 18, 4); g.fillStyle = PAL.f; g.fillRect(x + 28, y + 28, 5, 5); }
   else { g.fillStyle = PAL[3]; g.fillRect(x + 10, y + 25, 8 + (pull ? -2 : 0), 4); g.fillStyle = PAL.f; g.fillRect(x + 18 + (pull ? -2 : 0), y + 23, 4, 4); }
 }
-function drawBoss(R) {     // Papai Noel gigante desce do alto e xinga
-  const t = time - overAt - .5; if (t < 0) return;
-  const wide = W >= 240, k = wide || R.base >= 120 ? 3 : 2, w = NOEL.width * k, h = NOEL.height * k;
-  const d = clamp(t / .45, 0, 1), rage = d >= 1 && !calm.matches ? Math.round(Math.sin(time * 40)) : 0;
-  const cx = Math.round(W / 2) + rage, y = Math.round(-h - 10 + (R.base + h + 10 - h + (wide ? 0 : k * 3)) * d * d);
+function drawBoss(R) {     // Papai Noel vem lá do fundo, por trás da esteira, até ficar enorme, e xinga
+  const t = time - overAt - .4; if (t < 0) return;
+  const COME = 1.1, d = clamp(t / COME, 0, 1), near = .16 + .84 * d * d;       // perspectiva: cresce mais rápido perto
+  const wide = W >= 240, k = (wide || R.base >= 120 ? 3 : 2) * near, w = Math.round(NOEL.width * k), h = Math.round(NOEL.height * k);
+  const rage = d >= 1 && !calm.matches ? Math.round(Math.sin(time * 40)) : 0;
+  const step = calm.matches || d >= 1 ? 0 : Math.sin(t * 17);                    // passos pesados
+  const cx = Math.round(W / 2 - clamp((clawX - W / 2) * 2, -1, 1) * (wide ? 30 : 9)) + rage + Math.round(step * 5 * near), y = Math.round(R.base - h + (wide ? 0 : k * 3) - Math.abs(step) * 4 * near - (1 - near) * 14);
   if (d >= 1 && !landedBoss) { landedBoss = true; if (!calm.matches) shake = .35; tone(90, .35, 'square', .1, 35); }
-  g.drawImage(NOEL, cx - w / 2, y, w, h);
+  g.drawImage(NOEL, Math.round(cx - w / 2), y, w, h);
+  const box = (c, x, y, w, h) => { const X = Math.round(x), Y = Math.round(y); g.fillStyle = PAL[c]; g.fillRect(X, Y, Math.round(x + w) - X, Math.round(y + h) - Y); };
   for (const s of [-1, 1]) {       // punhos no ar
-    const up = calm.matches ? 0 : Math.round(Math.sin(time * 16 + s) * 3), ax = cx + s * (w / 2 + 2 * k) - 2 * k, ay = y + 17 * k + up;
-    g.fillStyle = PAL[8]; g.fillRect(ax, ay, 4 * k, y + 29 * k - ay);
-    g.fillStyle = PAL[7]; g.fillRect(ax - 1, ay - k, 4 * k + 2, 2 * k);
-    g.fillStyle = PAL[0]; g.fillRect(ax, ay - 5 * k, 4 * k, 4 * k);
+    const up = calm.matches ? 0 : Math.sin(time * 16 + s) * k, ax = cx + s * (w / 2 + 2 * k) - 2 * k, ay = y + 17 * k + up;
+    box(8, ax, ay, 4 * k, y + 29 * k - ay); box(7, ax - k / 3, ay - k, 4.67 * k, 2 * k); box(0, ax, ay - 5 * k, 4 * k, 4 * k);
   }
-  if (t < .65) return;             // balão de xingamento
+  if (t < COME + .15) return;      // balão de xingamento
   const bw = 88, bh = 25, bx = wide ? cx + w / 2 + 22 : Math.round(W / 2 - bw / 2), by = wide ? y + 14 : Math.max(3, y - bh - 5);
   g.fillStyle = PAL[0]; g.fillRect(bx - 1, by + 1, bw + 2, bh - 2); g.fillRect(bx + 1, by - 1, bw - 2, bh + 2);
   g.fillStyle = PAL[7]; g.fillRect(bx, by + 1, bw, bh - 2); g.fillRect(bx + 1, by, bw - 2, bh);
@@ -432,8 +453,8 @@ function drawPerson(p, o, R) {
   if (cry) weep(L, T, w, s, eye, R.base);
   const hatAt = (born, color, lift) => {
     const im = HATS[color], hw = Math.round(im.width * s), hh = Math.round(im.height * s);
-    const ty = T + sit * s - hh - lift * s, t = clamp((time - born) / 0.2, 0, 1), from = R.ef - 44, X = R.ex + (x - R.ex) * t;
-    const yy = from + (ty - from) * t - Math.sin(t * Math.PI) * 26;
+    const ty = T + sit * s - hh - lift * s, t = clamp((time - born) / 0.2, 0, 1), from = R.base - 76, X = t < 1 ? (p.fx ?? x) + (x - (p.fx ?? x)) * t : x;   // cai da garra
+    const yy = from + (ty - from) * t * t;
     g.drawImage(im, Math.round(X - hw / 2 + jx), Math.round(yy), hw, hh);
     return t;
   };
@@ -467,26 +488,29 @@ function draw() {
   if (shake > 0) g.translate(Math.round((Math.random() - .5) * 6), Math.round((Math.random() - .5) * 6));
   backdrop();
   const R = ring();
-  if (boss()) drawBoss(R);
+  if (boss()) { drawClaw(R); drawBoss(R); }
   belt(R); drawElf(R);
   const list = [...folk].map(([i, p]) => [p, i - pos]).filter(([, o]) => Math.abs(o) < span() + 1).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
   for (const [p, o] of list) drawPerson(p, o, R);
   for (const b of bits2) { g.fillStyle = PAL[b.c]; g.fillRect(Math.round(b.x), Math.round(b.y), 2, 2); }
 
+  if (!boss()) drawClaw(R);
   const top = R.top, low = R.tx;
   if (state === 'title') {
-    shadow('EVERYBODY', top, '7', 2); shadow('GETS A HAT', top + 13, '8', 2);
+    const ty = Math.min(top, R.rail - 22 < 4 ? 4 : top); shadow('EVERYBODY', ty, '7', 2); shadow('GETS A HAT', ty + 13, '8', 2);
     if (time % 1 < 0.7) center(usedTouch ? 'TOQUE PARA JOGAR' : 'ENTER PARA JOGAR', low, 'a');
     help(low + 13);
+    center(VERSION, H - 9, 'd');
     return;
   }
+  const side = W >= 200 && !R.under ? Math.min(124, W / 2 - 30) : 27;
   const mark = (label, n, x, col) => {
     text(label, x - textW(label) / 2, top, 'e');
     const v = String(n), l = x - textW(v, 2) / 2;
     text(v, l, top + 10, '2', 2); text(v, l, top + 8, col, 2);
   };
-  if (!boss()) mark('SCORE', points, W / 2 - 27, '7'); if (!boss()) mark('HI', hi(), W / 2 + 27, points && points >= hi() ? 'a' : '6');
-  for (const p of pops) center(p.s, R.base - 62 - (0.8 - p.life) * 14, 'a');
+  if (!boss()) mark('SCORE', points, W / 2 - side, '7'); if (!boss()) mark('HI', hi(), W / 2 + side, points && points >= hi() ? 'a' : '6');
+  for (const p of pops) text(p.s, W / 2 - side - textW(p.s) / 2, top + 37 - (0.8 - p.life) * 12, 'a');
   if (state === 'play') {
     karaoke(low + 11);
     if (score < 4) {       // dicas só no começo
@@ -494,7 +518,7 @@ function draw() {
       center(usedTouch ? (hat ? 'DESLIZE PARA O LADO' : 'DESLIZE P/ CIMA OU BAIXO') : (hat ? 'SETA DIREITA: PASSAR' : 'SETA BAIXO OU X: CHAPÉU'), low + 24, '7');
     }
   } else {
-    if (time - overAt > (boss() ? 4.5 : 3)) board(R);      // antes disso dá para ver o erro (ou o choro)
+    if (time - overAt > (boss() ? 5 : 3)) board(R);      // antes disso dá para ver o erro (ou o choro)
     shadow(reason, low, '8', 1);
     center(rank === 0 ? 'NOVO RECORDE!' : rank > 0 ? 'ENTROU NO TOP 5!' : 'VOCÊ FEZ ' + points, low + 13, rank >= 0 ? 'a' : '6');
     if (time - overAt > .7 && time % 1 < .7) center(usedTouch ? 'TOQUE PARA TENTAR DE NOVO' : 'ENTER: JOGAR DE NOVO', low + 26, '7');
@@ -542,6 +566,8 @@ function update(dt) {
     pos += (goal - pos) * (1 - Math.exp(-dt * 20));
     }
   }
+  const cx = state === 'title' ? W / 2 : clamp(lineX(index - pos), 24, W - 24);
+  clawX += (cx - clawX) * (1 - Math.exp(-dt * 18));
   for (const [i, p] of folk) p.big = (p.big || 0) + ((i === index) - (p.big || 0)) * (1 - Math.exp(-dt * 16));
   for (const b of bits2) { b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 220 * dt; b.life -= dt; }
   bits2 = bits2.filter(b => b.life > 0);

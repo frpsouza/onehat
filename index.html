@@ -34,7 +34,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:pi
 <script>
 'use strict';
 // ---------- Ajustes de jogo ----------
-const VERSION = 'V19';                                      // aparece na abertura; aumentar a cada publicação
+const VERSION = 'V20';                                      // aparece na abertura; aumentar a cada publicação
 const HAT_CHANCE = 0.42;                                   // chance de já vir de chapéu
 const timeLimit = s => Math.max(0.8, 4 * 0.96 ** s);       // segundos que o carrossel leva por personagem
 const TICKS = 4;                                           // tic-tacs por personagem
@@ -405,13 +405,14 @@ function drawSleigh() {
 
 // ---------- Demo da abertura: o jogo se joga sozinho e ensina as regras ----------
 // at = instante do gesto; go = quando a fila anda; end = fim do passo; dir = sentido da mãozinha
+// pts = pontos que saltam ao lado do boneco; o ciclo inteiro tem de caber em 15 segundos
 const DEMO = [
-  {hat: false, at: 1.7, go: 2.5, end: 2.6, dir: 1, say: ['SEM CHAPÉU', 'DESLIZE P/ CIMA OU BAIXO', 'SETA P/ BAIXO OU X']},
-  {hat: true, at: 1.7, go: 1.7, end: 2.7, dir: 1, say: ['JÁ TEM CHAPÉU', 'DESLIZE PARA O LADO', 'SETA PARA O LADO']},
-  {hat: false, at: .55, go: 1, end: 1.05, dir: -1, fast: true, say: ['SEJA RÁPIDO', 'E GANHE BÔNUS!']},
-  {hat: true, at: .5, go: .5, end: 1.7, dir: -1, fast: true, say: ['SEJA RÁPIDO', 'E GANHE BÔNUS!']},
-  {hat: true, at: 1.6, go: 3.5, end: 3.5, dir: 1, bad: true, say: ['CHAPÉU SOBRE CHAPÉU?', 'NÃO! O NOEL FICA BRAVO']},
-  {hat: false, at: 1.7, go: 3.8, end: 3.8, bad: true, miss: true, say: ['PASSOU SEM CHAPÉU?', 'NÃO! ELE SAI CHORANDO']},
+  {hat: false, at: 1.5, go: 2.4, end: 2.5, dir: 1, pts: PT_HAT, part: 'BOTÃO', say: ['SEM CHAPÉU: SOLTE A GARRA', 'DESLIZE P/ CIMA OU BAIXO', 'SETA P/ BAIXO OU X']},
+  {hat: true, at: 1.5, go: 1.5, end: 2.5, dir: 1, pts: PT_SWIPE, part: 'ALAVANCA', say: ['COM CHAPÉU: AVANCE A ESTEIRA', 'DESLIZE PARA O LADO', 'SETA PARA O LADO']},
+  {hat: true, at: 1.6, go: 1.6, end: 2.4, auto: true, pts: PT_AUTO, say: ['COM CHAPÉU, SEM FAZER NADA', 'SAI SOZINHO E VALE MENOS']},
+  {hat: false, at: .4, go: 1.4, end: 1.5, dir: -1, fast: true, pts: PT_HAT, plus: FAST[0][1], part: 'BOTÃO', say: ['FOI RÁPIDO?', `BÔNUS DE ATÉ +${FAST[0][1]}`]},
+  {hat: true, at: 1.3, go: 2.8, end: 2.8, dir: 1, bad: true, part: 'BOTÃO', say: ['CHAPÉU SOBRE CHAPÉU', 'FIM DE JOGO!']},
+  {hat: false, at: 1.5, go: 2.9, end: 2.9, bad: true, miss: true, say: ['PASSOU SEM CHAPÉU', 'FIM DE JOGO!']},
 ];
 let demoN = 0, demoAt = 0, demoDid = false;
 const demoStep = n => DEMO[(n % DEMO.length + DEMO.length) % DEMO.length];
@@ -419,14 +420,15 @@ function updateDemo(dt) {
   if (time - demoAt >= demoStep(demoN).end) { demoAt += demoStep(demoN).end; demoN++; demoDid = false; }
   const d = demoStep(demoN), t = time - demoAt, p = person(demoN);
   if (!demoDid && t >= d.at) {
-    demoDid = true; if (!d.miss) elfT = time;
+    demoDid = true; if (!d.miss && !d.auto) elfT = time;
     if (d.miss) p.cry = p.bad = time;
     else if (d.bad) { elfK = 'hat'; clawT = time; p.fx = clawX; p.extra = time; p.bad = time + .2; }
+    else if (d.auto) p.happy = time;
     else if (d.hat) { elfK = 'next'; p.ok = okT = p.happy = time; }
     else { elfK = 'hat'; clawT = time; p.fx = clawX; p.hat = true; p.put = time; p.landed = false; p.ok = time + .2; }
   }
   index = demoN + (t >= d.go ? 1 : 0);
-  const goal = d.miss ? demoN - .4 + t * .5 : index - (index > demoN ? .4 : .4 - Math.min(t, 1.6) * .2);
+  const goal = d.miss || d.auto && t < d.go ? demoN - .4 + t * .5 : index - (index > demoN ? .4 : .4 - Math.min(t, 1.6) * .2);
   pos = Math.max(pos, pos + (goal - pos) * (1 - Math.exp(-dt * 14)));
   fill();
 }
@@ -439,7 +441,21 @@ function drawDemo(R, low) {
   const d = demoStep(demoN), t = time - demoAt, span = d.fast ? .3 : .5, f = clamp((t - d.at + span) / span, 0, 1);
   center(d.say[0], low + 13, d.bad ? '8' : 'e'); center(!usedTouch && d.say[2] || d.say[1], low + 23, '7');
   if (d.fast) for (let i = 0; i < 3; i++) for (const s of [-1, 1]) if ((Math.floor(time * 10) + i) % 3) g.drawImage(BOLT, Math.round(W / 2 + s * (36 + i * 7)) - 2, low + 16);
-  if (d.miss || t < d.at - span - .3 || t > d.at + (d.hat && !d.bad ? .1 : .35)) return;
+  if (time % 1 < .7) { g.fillStyle = PAL[8]; const x = Math.round(W / 2 + 37); g.fillRect(x, low - 2, 21, 9); text('DEMO', x + 3, low, '7'); }
+  if (d.part && t > d.at - span && t < d.at + .75) {        // mostra qual controle o elfo usa e o que ele aciona
+    const lever = d.part === 'ALAVANCA', px = Math.round(R.ex) + 22, tx = px + (lever && !R.under ? 19 : 24), ty = R.ef - (lever ? 28 : 13), w = textW(d.part) + 6, lit = Math.floor(time * 8) % 2;
+    g.fillStyle = PAL.a; g.fillRect(tx - 1, ty - 1, w + 2, 11); g.fillStyle = PAL[0]; g.fillRect(tx, ty, w, 9); text(d.part, tx + 3, ty + 2, lit ? 'a' : '7');
+    g.fillStyle = PAL.a; for (let i = 0; i < 4; i++) g.fillRect(tx - 5 + i, ty + 4 - i, 1, 1 + i * 2);
+    if (lit && !lever) { const x = Math.round(clawX), y = R.base - 85; g.fillRect(x - 21, y + 6, 4, 1); g.fillRect(x + 17, y + 6, 4, 1); g.fillRect(x - 20, y - 1, 3, 1); g.fillRect(x + 17, y - 1, 3, 1); g.fillRect(x - 20, y + 13, 3, 1); g.fillRect(x + 17, y + 13, 3, 1); }
+    if (lever && t >= d.at) for (let i = 0; i < 4; i++) drawArrow(Math.round(W / 2 + 48 - i * 32 - (t - d.at) * 40), R.base + 5, -1, 0, 'a');      // a esteira anda
+  }
+  const u = t - d.at - (d.hat ? 0 : .2);
+  if (d.pts && u > 0 && u < 1) {                            // pontos do movimento
+    const k = u < .08 ? 3 : 2, tag = (str, x, y, c) => { const w = textW(str, k); x = Math.round(clamp(x, 2, W - w - 4)); g.fillStyle = PAL[0]; g.fillRect(x - 2, y - 2, w + 4, 5 * k + 4); text(str, x, y, c, k); };
+    const px = lineX(demoN - pos), x = d.auto ? px - 11 : d.hat ? clamp(px, 18, W) + 14 : px + 25, y = Math.round(R.base - 50 - Math.min(u, .3) * 14);
+    tag('+' + d.pts, x, y, 'a'); if (d.plus && u > .2) tag('+' + d.plus, x, y + 16, 'c');
+  }
+  if (d.miss || d.auto || t < d.at - span - .3 || t > d.at + (d.hat && !d.bad ? .1 : .35)) return;
   const side = d.hat && !d.bad, cx = Math.round(lineX(demoN - pos));
   if (!usedTouch) {                         // tecla sendo apertada
     const down = f >= 1 ? 2 : 0, x = cx + 26, y = R.base - 36;
@@ -787,7 +803,7 @@ function drawClaw(R) {     // garra no trilho: acompanha o boneco da vez e solta
   }
 }
 function drawElf(R) {      // o jogador: aperta o botão da garra e puxa a alavanca da esteira
-  const t = time - elfT, scared = boss() && time - overAt > .5, fest = state === 'wave' && tied, quickYay = time - bonus.t > .2 && time - bonus.t < .63, yay = fest || quickYay && !scared || elfK === 'next' && time - okT > .12 && time - okT < .55, toss = false, press = elfK === 'hat' && t < .25, pull = elfK === 'next' && t < .25;
+  const t = time - elfT, scared = boss() && time - overAt > .5, fest = state === 'wave' && tied, quickYay = time - bonus.t > .2 && time - bonus.t < .63, yay = fest || quickYay && !scared || elfK === 'next' && time - okT > .12 && time - okT < .55, toss = false, hold_ = state === 'title' ? .6 : .25, press = elfK === 'hat' && t < hold_, pull = elfK === 'next' && t < hold_;
   const x = Math.round(R.ex + (scared && !calm.matches ? Math.sin(time * 50) : 0)), f = R.ef, y = f - 40 - (toss ? Math.round(Math.sin(t / .3 * Math.PI) * 4) : yay ? Math.round(Math.abs(Math.sin((fest ? time * .55 : quickYay ? time - bonus.t - .2 : time - okT - .12) / .215 * Math.PI)) * 5) : 0);
   const px = Math.round(R.ex) + 22;                                                                             // painel com alavanca
   g.fillStyle = PAL[5]; g.fillRect(px, f - 13, 16, 13); g.fillStyle = PAL[6]; g.fillRect(px, f - 13, 16, 2);

@@ -34,7 +34,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:pi
 <script>
 'use strict';
 // ---------- Ajustes de jogo ----------
-const VERSION = 'V14';                                      // aparece na abertura; aumentar a cada publicação
+const VERSION = 'V15';                                      // aparece na abertura; aumentar a cada publicação
 const HAT_CHANCE = 0.42;                                   // chance de já vir de chapéu
 const timeLimit = s => Math.max(0.8, 4 * 0.96 ** s);       // segundos que o carrossel leva por personagem
 const TICKS = 4;                                           // tic-tacs por personagem
@@ -164,15 +164,16 @@ let clawX = 0, clawT = -9, okT = -9, streak = 0, elfT = -9, elfK = '', landedBos
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
 try {
   const saved = JSON.parse(localStorage.getItem('hat-top5-v2') || 'null');
-  if (Array.isArray(saved)) top5 = saved.filter(n => Number.isFinite(n) && n >= TOP_MIN).sort((a, b) => b - a).slice(0, 5);
+  if (Array.isArray(saved)) top5 = saved.map(e => Number.isFinite(e) ? {p: e, w: 0} : {p: e?.p, w: Number.isInteger(e?.w) ? e.w : 0})     // recordes antigos não guardavam a wave (w: 0)
+    .filter(e => Number.isFinite(e.p) && e.p >= TOP_MIN).sort((a, b) => b.p - a.p).slice(0, 5);
 } catch {}
-const hi = () => Math.max(top5[0] || TOP_MIN, points);
+const hi = () => Math.max(top5[0]?.p || TOP_MIN, points);
 function saveScore() {      // guarda no top 5; rank = posição desta partida, ou -1
   rank = -1;
   if (points < TOP_MIN) return;
-  const at = top5.filter(n => n >= points).length;
+  const at = top5.filter(e => e.p >= points).length;
   if (at > 4) return;
-  top5.splice(at, 0, points); top5.length = Math.min(5, top5.length); rank = at;
+  top5.splice(at, 0, {p: points, w: wave}); top5.length = Math.min(5, top5.length); rank = at;
   try { localStorage.setItem('hat-top5-v2', JSON.stringify(top5)); } catch {}
 }
 
@@ -683,14 +684,15 @@ function draw() {
   }
 }
 function board(R) {        // quadro com os 5 melhores
-  const w = 76, h = 60, x = Math.round(W / 2 - w / 2), y = R.base - h + 2;
+  const w = 96, h = 60, x = Math.round(W / 2 - w / 2), y = R.base - h + 2;
   g.fillStyle = PAL[7]; g.fillRect(x - 1, y - 1, w + 2, h + 2);
   g.fillStyle = PAL[0]; g.fillRect(x, y, w, h);
   center('TOP 5', y + 5, '8'); if (!top5.length) center('A PARTIR DE ' + TOP_MIN, y + 31, 'a');
   for (let i = 0; i < 5; i++) {
     if (!top5.length) break;
-    const v = top5[i] ? String(top5[i]) : '-', col = i === rank ? 'a' : top5[i] ? '7' : 'd', ly = y + 16 + i * 8;
-    text(String(i + 1), x + 10, ly, i === rank ? 'a' : 'e'); text(v, x + w - 10 - textW(v), ly, col);
+    const e = top5[i], v = e ? String(e.p) : '-', stage = e?.w ? 'WAVE ' + e.w : '-', col = i === rank ? 'a' : top5[i] ? '7' : 'd', ly = y + 16 + i * 8;
+    text(String(i + 1), x + 10, ly, i === rank ? 'a' : 'e'); text(v, x + 48 - textW(v), ly, col);
+    text(stage, x + w - 8 - textW(stage), ly, i === rank ? 'a' : e?.w ? 'c' : 'd');
   }
 }
 function help(y) {

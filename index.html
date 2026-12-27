@@ -34,7 +34,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:pi
 <script>
 'use strict';
 // ---------- Ajustes de jogo ----------
-const VERSION = 'V13';                                      // aparece na abertura; aumentar a cada publicação
+const VERSION = 'V14';                                      // aparece na abertura; aumentar a cada publicação
 const HAT_CHANCE = 0.42;                                   // chance de já vir de chapéu
 const timeLimit = s => Math.max(0.8, 4 * 0.96 ** s);       // segundos que o carrossel leva por personagem
 const TICKS = 4;                                           // tic-tacs por personagem
@@ -158,6 +158,7 @@ let state = 'title', index = 0, pos = 0, score = 0, clock = 0, reason = '';   //
 let points = 0, top5 = [], rank = -1, pops = [];
 let beat = 0, lastStep = -1, bpm = 150, time = 0, overAt = 0, shake = 0, ticks = 0, usedTouch = matchMedia('(pointer:coarse)').matches;
 let wave = 1, done = 0, waveStart = -Infinity, waveEnd = Infinity, waveT = 0, pack = [], packed = 0, tied = false, deco = [];   // done = atendidos nesta wave; pack = quem vai para o saco
+let bonus = {t: -9, n: 0, tier: 0};      // último bônus de rapidez, para a faixa
 let times = [];           // tempo de cada swipe certo desta partida, em segundos
 let clawX = 0, clawT = -9, okT = -9, streak = 0, elfT = -9, elfK = '', landedBoss = false, overPos = 0, folk = new Map(), bits2 = [], recent = [], runHat = null, runLen = 0;
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
@@ -194,7 +195,7 @@ function person(i) {
 const gap = () => clamp(Math.round(W * 0.44), 56, 90), span = () => Math.ceil(W / 2 / gap()) + 1;   // distância na fila e quantos cabem de cada lado
 function fill() { const n = span(); for (let i = Math.max(waveStart, index - n); i <= index + n + 2 && i < waveEnd; i++) person(i); for (const k of folk.keys()) if (k < index - n - 1) folk.delete(k); }
 function start() {
-  times = []; wave = 1; done = 0; pack = []; deco = []; waveStart = -Infinity; waveEnd = waveSize(1);
+  times = []; bonus.t = -9; wave = 1; done = 0; pack = []; deco = []; waveStart = -Infinity; waveEnd = waveSize(1);
   folk = new Map(); runHat = null; runLen = 0; index = 0; pos = -1; score = 0; clock = 0; ticks = 0; points = 0; streak = 0; okT = -9; clawT = -9; rank = -1; pops = []; reason = '';
   for (let i = -span() - 1; i < 0; i++) folk.set(i, {kind: nextKind(), hat: true, color: '8', put: -9, extra: -9, happy: 0, landed: true});
   for (let i = 0; i <= span(); i++) person(i);
@@ -221,6 +222,11 @@ function quick() {         // mede o swipe: do instante em que o boneco vira o d
   if (i < 0) return;
   points += FAST[i][1];
   pops = pops.filter(p => !p.bolts); pops.push({s: secs(t) + ' +' + FAST[i][1], bolts: 3 - i, life: 1.1});
+  const tier = 3 - i, y = ring().tx + 10; bonus = {t: time, n: FAST[i][1], tier};
+  if (!calm.matches) for (const d of [-1, 1]) {                 // estouro dos dois lados da faixa
+    for (let k = 0; k < tier * 7; k++) bits2.push({x: W / 2 + d * 38, y, vx: d * (15 + Math.random() * 75), vy: -50 - Math.random() * 90, life: .7, c: 'a87b'[k % 4]});
+    for (let k = 0; k < tier; k++) bits2.push({x: W / 2 + d * 38, y: y - 6, vx: d * (12 + k * 22), vy: -95 - Math.random() * 40, life: .8, img: DECO[(k * 2 + (d > 0 ? 1 : 0)) % DECO.length]});
+  }
   for (let k = 0; k < 3 - i; k++) tone(1400 + k * 500, .07, 'square', .03, 2200 + k * 600, .02 + k * .05);
 }
 const secs = t => t.toFixed(2) + 'S';
@@ -278,13 +284,18 @@ function updateWave(dt) {
   for (const d of deco) { d.y += d.v * dt; if (d.y > H + 40 && t < leaveAt()) { d.y = -40; d.x = Math.random() * W; } }
   if (t >= waveOver()) nextWave();
 }
-function ribbon(s, y, k = 1) {       // faixa de fita com pontas
-  const w = textW(s, k) + 12, h = 5 * k + 8, x = Math.round(W / 2 - w / 2);
+const BONUS_SHOW = .8, bonusOn = () => state !== 'over' && time - bonus.t < BONUS_SHOW;
+function drawBonus(low) {            // faixa rápida: estica, pisca e some, sem parar o jogo
+  const t = time - bonus.t, k = t < .06 || t > BONUS_SHOW - .06 ? 1 : 2;
+  ribbon('BÔNUS +' + bonus.n, low + (k === 1 ? 5 : 0), k, k === 1 ? 1 : 4, calm.matches || Math.floor(t * 12) % 2 ? '7' : 'a');
+}
+function ribbon(s, y, k = 1, accent = 0, col = '7') {       // faixa de fita com pontas
+  const w = textW(s, k) + 12, h = 5 * k + 8 + accent, x = Math.round(W / 2 - w / 2);      // accent = folga para o acento
   g.fillStyle = PAL[2];
   for (const d of [-1, 1]) { const X = d < 0 ? x - 9 : x + w - 3; g.fillRect(X, y + 4, 12, h); g.fillStyle = PAL[1]; g.fillRect(d < 0 ? X : X + 9, y + 4 + (h >> 1) - 2, 3, 4); g.fillStyle = PAL[2]; }
   g.fillStyle = PAL[8]; g.fillRect(x, y, w, h);
   g.fillStyle = PAL.a; g.fillRect(x, y + 1, w, 1); g.fillRect(x, y + h - 2, w, 1);
-  center(s, y + 4, '7', k);
+  center(s, y + 4 + accent, col, k);
 }
 function santaOut() { const t = clamp((time - waveT - leaveAt()) / .7, 0, 1); return {dx: -t * t * (W / 2 + 90), dy: t > 0 && t < 1 ? -Math.abs(Math.sin(t * Math.PI * 3)) * 6 : 0}; }
 function drawWaveSanta(R) {          // atrás da esteira, contente
@@ -514,8 +525,8 @@ function drawClaw(R) {     // garra no trilho: acompanha o boneco da vez e solta
   }
 }
 function drawElf(R) {      // o jogador: aperta o botão da garra e puxa a alavanca da esteira
-  const t = time - elfT, scared = boss() && time - overAt > .5, fest = state === 'wave' && tied, yay = fest || elfK === 'next' && time - okT > .12 && time - okT < .55, toss = false, press = elfK === 'hat' && t < .25, pull = elfK === 'next' && t < .25;
-  const x = Math.round(R.ex + (scared && !calm.matches ? Math.sin(time * 50) : 0)), f = R.ef, y = f - 40 - (toss ? Math.round(Math.sin(t / .3 * Math.PI) * 4) : yay ? Math.round(Math.abs(Math.sin((fest ? time * .55 : time - okT - .12) / .215 * Math.PI)) * 5) : 0);
+  const t = time - elfT, scared = boss() && time - overAt > .5, fest = state === 'wave' && tied, quickYay = time - bonus.t > .2 && time - bonus.t < .63, yay = fest || quickYay && !scared || elfK === 'next' && time - okT > .12 && time - okT < .55, toss = false, press = elfK === 'hat' && t < .25, pull = elfK === 'next' && t < .25;
+  const x = Math.round(R.ex + (scared && !calm.matches ? Math.sin(time * 50) : 0)), f = R.ef, y = f - 40 - (toss ? Math.round(Math.sin(t / .3 * Math.PI) * 4) : yay ? Math.round(Math.abs(Math.sin((fest ? time * .55 : quickYay ? time - bonus.t - .2 : time - okT - .12) / .215 * Math.PI)) * 5) : 0);
   const px = Math.round(R.ex) + 22;                                                                             // painel com alavanca
   g.fillStyle = PAL[5]; g.fillRect(px, f - 13, 16, 13); g.fillStyle = PAL[6]; g.fillRect(px, f - 13, 16, 2);
   g.fillStyle = PAL[Math.floor(beat) % 2 ? 'b' : '3']; g.fillRect(px + 3, f - 8, 3, 3); g.fillStyle = PAL[press ? 'a' : 8]; g.fillRect(px + 9, f - (press ? 8 : 9), 5, press ? 4 : 5);
@@ -627,7 +638,7 @@ function draw() {
   const list = [...folk].map(([i, p]) => [p, i - pos]).filter(([, o]) => Math.abs(o) < span() + 1).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
   for (const [p, o] of list) drawPerson(p, o, R);
   if (state === 'wave') drawPack(R);
-  for (const b of bits2) { g.fillStyle = PAL[b.c]; g.fillRect(Math.round(b.x), Math.round(b.y), 2, 2); }
+  for (const b of bits2) { if (b.img) { g.drawImage(b.img, Math.round(b.x - 3), Math.round(b.y - 3)); continue; } g.fillStyle = PAL[b.c]; g.fillRect(Math.round(b.x), Math.round(b.y), 2, 2); }
 
   if (!boss()) drawClaw(R);
   const top = R.top, low = R.tx;
@@ -656,9 +667,9 @@ function draw() {
     const n = `${done}/${waveSize(wave)}`, w = `WAVE ${wave}`, y = Math.min(H - 8, low + 37), x = W / 2 - (textW(w) + 7 + textW(n)) / 2;
     text(w, x, y, 'e'); text(n, x + textW(w) + 7, y, 'a');
   }
-  if (state === 'wave') { karaoke(low + 11); drawParty(R); }
+  if (state === 'wave') { if (bonusOn()) drawBonus(low); else karaoke(low + 11); drawParty(R); }
   else if (state === 'play') {
-    karaoke(low + 11);
+    if (bonusOn()) drawBonus(low); else karaoke(low + 11);
     if (score < 4) {       // dicas só no começo
       const hat = person(index).hat;
       center(usedTouch ? (hat ? 'DESLIZE PARA O LADO' : 'DESLIZE P/ CIMA OU BAIXO') : (hat ? 'SETA DIREITA: PASSAR' : 'SETA BAIXO OU X: CHAPÉU'), low + 24, '7');

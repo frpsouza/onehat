@@ -34,7 +34,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:pi
 <script>
 'use strict';
 // ---------- Ajustes de jogo ----------
-const VERSION = 'V15';                                      // aparece na abertura; aumentar a cada publicação
+const VERSION = 'V16';                                      // aparece na abertura; aumentar a cada publicação
 const HAT_CHANCE = 0.42;                                   // chance de já vir de chapéu
 const timeLimit = s => Math.max(0.8, 4 * 0.96 ** s);       // segundos que o carrossel leva por personagem
 const TICKS = 4;                                           // tic-tacs por personagem
@@ -164,17 +164,22 @@ let clawX = 0, clawT = -9, okT = -9, streak = 0, elfT = -9, elfK = '', landedBos
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
 try {
   const saved = JSON.parse(localStorage.getItem('hat-top5-v2') || 'null');
-  if (Array.isArray(saved)) top5 = saved.map(e => Number.isFinite(e) ? {p: e, w: 0} : {p: e?.p, w: Number.isInteger(e?.w) ? e.w : 0})     // recordes antigos não guardavam a wave (w: 0)
+  if (Array.isArray(saved)) top5 = saved.map(e => Number.isFinite(e) ? {p: e} : {...e})     // p = pontos, w = wave, n = nome; recordes antigos podem não ter w nem n
+    .map(e => ({p: e.p, w: Number.isInteger(e.w) ? e.w : 0, n: /^[A-Z-]{3}$/.test(e.n) ? e.n : ''}))
     .filter(e => Number.isFinite(e.p) && e.p >= TOP_MIN).sort((a, b) => b.p - a.p).slice(0, 5);
 } catch {}
 const hi = () => Math.max(top5[0]?.p || TOP_MIN, points);
+let name = '', named = true, nameT = 0, fresh = false, keyHit = '', keyT = -9, lastName = '';      // fresh = nome da última vez, some ao digitar
+try { const n = localStorage.getItem('hat-name'); if (/^[A-Z]{3}$/.test(n)) lastName = n; } catch {}
+const storeTop = () => { try { localStorage.setItem('hat-top5-v2', JSON.stringify(top5)); } catch {} };
 function saveScore() {      // guarda no top 5; rank = posição desta partida, ou -1
-  rank = -1;
+  rank = -1; named = true;
   if (points < TOP_MIN) return;
   const at = top5.filter(e => e.p >= points).length;
   if (at > 4) return;
-  top5.splice(at, 0, {p: points, w: wave}); top5.length = Math.min(5, top5.length); rank = at;
-  try { localStorage.setItem('hat-top5-v2', JSON.stringify(top5)); } catch {}
+  top5.splice(at, 0, {p: points, w: wave, n: ''}); top5.length = Math.min(5, top5.length); rank = at;
+  named = false; name = lastName; fresh = !!name; nameT = 0; keyHit = '';
+  storeTop();
 }
 
 function nextKind() {      // sorteia sem repetir ninguém que ainda esteja na roda
@@ -362,13 +367,67 @@ function act(kind) {       // 'next' | 'hat' | 'go'
   wake();
   if (state === 'play') { elfT = time; elfK = kind; if (kind === 'next') next(); else if (kind === 'hat') giveHat(); }
   else if (state === 'wave') { if (tied && time - waveT > partyAt() + 1 && time - waveT < leaveAt()) waveT = time - leaveAt(); }      // tocar durante a festa adianta a próxima wave
+  else if (naming()) return;
   else if (state === 'title' || time - overAt > hold()) start();
+}
+
+// ---------- Nome no top 5: três letras num teclado em pixels ----------
+const KEYS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', '<', 'OK'], KW = 17, KH = 16, NAME_IDLE = 60;
+const naming = () => state === 'over' && !named && time - overAt > hold();
+function nameUI() { const h = 134, y = Math.max(2, Math.round((H - h) / 2)); return {x: Math.round(W / 2 - 63), y, w: 126, h, kx: Math.round(W / 2 - KW * 3.5), ky: y + 66}; }
+function pressKey(k) {
+  nameT = time; keyHit = k; keyT = time;
+  if (k === 'OK') { if (name.length === 3) return confirmName(); tone(160, .15, 'square', .06, 110); return; }
+  if (k === '<') { name = fresh ? '' : name.slice(0, -1); fresh = false; tone(330, .07, 'square', .05, 220); return; }
+  if (fresh) { name = ''; fresh = false; }
+  if (name.length > 2) { tone(160, .12, 'square', .05, 120); return; }
+  name += k; tone(midi(72 + name.length * 4), .09, 'square', .05);
+  live.textContent = name.length === 3 ? `${[...name].join(' ')}. Confirme com OK.` : k;
+}
+function confirmName() {
+  named = true; top5[rank].n = name.padEnd(3, '-'); storeTop();
+  if (name.length === 3) { lastName = name; try { localStorage.setItem('hat-name', name); } catch {} }
+  overAt = time - hold() - .01;                      // o placar conta o tempo a partir de agora
+  [72, 76, 79, 84].forEach((n, i) => tone(midi(n), .12, 'square', .05, 0, i * .07));
+  live.textContent = `${name} está no top 5, em ${rank + 1}º lugar.`;
+}
+function tapKey(e) {
+  const b = cv.getBoundingClientRect(), u = nameUI();
+  const c = Math.floor(((e.clientX - b.left) * W / b.width - u.kx) / KW), l = Math.floor(((e.clientY - b.top) * H / b.height - u.ky) / KH);
+  if (c >= 0 && c < 7 && l >= 0 && l < 4) pressKey(KEYS[l * 7 + c]);
+}
+function drawNaming() {
+  const u = nameUI(), blink = calm.matches || time % .7 < .4;
+  g.fillStyle = 'rgba(10,16,41,.72)'; g.fillRect(-4, -4, W + 8, H + 8);
+  g.fillStyle = PAL[7]; g.fillRect(u.x - 1, u.y - 1, u.w + 2, u.h + 2); g.fillStyle = PAL[0]; g.fillRect(u.x, u.y, u.w, u.h);
+  for (let i = 0; i < u.w; i += 8) { g.fillStyle = PAL[8]; g.fillRect(u.x + i, u.y, Math.min(4, u.w - i), 2); }
+  center(`POSIÇÃO ${rank + 1}   ${points}`, u.y + 6, 'a'); center('DIGITE SEU NOME', u.y + 15, '7');
+  for (let i = 0; i < 3; i++) {                      // cada letra ganha um gorro
+    const x = Math.round(W / 2) - 28 + i * 21, y = u.y + 35, ch = name[i];
+    g.fillStyle = PAL[i === name.length && blink ? 'a' : 5]; g.fillRect(x - 1, y + 22, 16, 2);
+    if (ch) { text(ch, x + 1, y, fresh ? '6' : '7', 4); g.drawImage(HATS['8cb'[i]], x + 1, y - 8, 13, 9); }
+  }
+  KEYS.forEach((k, i) => {
+    const x = u.kx + (i % 7) * KW + 1, y = u.ky + Math.floor(i / 7) * KH + 1, down = keyHit === k && time - keyT < .12 ? 2 : 0;
+    const ok = k === 'OK', on = ok && name.length === 3, face = ok ? (on ? (blink ? 'b' : '3') : '5') : k === '<' ? '8' : '3';
+    g.fillStyle = PAL[ok && !on ? 1 : k === '<' ? 2 : 1]; g.fillRect(x, y + 2, KW - 2, KH - 3);
+    g.fillStyle = PAL[face]; g.fillRect(x, y + down, KW - 2, KH - 4);
+    if (k === '<') { g.fillStyle = PAL[7]; g.fillRect(x + 5, y + 5 + down, 7, 2); for (let j = 0; j < 4; j++) g.fillRect(x + 3 + j, y + 5 - j + down, 1, 2 + j * 2); }
+    else if (ok) text(k, x + 4, y + 4 + down, on ? (blink ? '0' : '7') : '6');
+    else text(k, x + 5, y + 1 + down, '7', 2);
+  });
 }
 
 // ---------- Controles ----------
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (naming()) {
+    if (k === 'Enter' && e.target === snd) return;
+    const c = k.normalize('NFD')[0].toUpperCase(), key = k === 'Backspace' ? '<' : k === 'Enter' ? 'OK' : k.length === 1 && /[A-Z]/.test(c) ? c : '';
+    if (key) { e.preventDefault(); if (!e.repeat) { wake(); usedTouch = false; pressKey(key); } }
+    return;
+  }
   if (k === 'm') { if (!e.repeat) toggleSound(); return; }
   if ((k === 'Enter' || k === ' ') && e.target === snd) return;
   const a = {ArrowRight: 'next', ArrowLeft: 'next', ArrowDown: 'hat', ArrowUp: 'hat', x: 'hat', Enter: 'go', ' ': 'go'}[k];
@@ -378,6 +437,7 @@ addEventListener('keydown', e => {
 });
 let grab = null;
 cv.addEventListener('pointerdown', e => {
+  if (naming()) { wake(); usedTouch = e.pointerType !== 'mouse'; tapKey(e); return; }
   if (grab) return;
   wake(); usedTouch = e.pointerType !== 'mouse';
   grab = {id: e.pointerId, x: e.clientX, y: e.clientY, done: false};
@@ -680,18 +740,19 @@ function draw() {
     shadow(reason, low, '8', 1);
     center(rank === 0 ? 'NOVO RECORDE!' : rank > 0 ? 'ENTROU NO TOP 5!' : 'VOCÊ FEZ ' + points + ' NA WAVE ' + wave, low + 13, rank >= 0 ? 'a' : '6');
     if (times.length) center(`MELHOR ${secs(Math.min(...times))}  MÉDIA ${secs(times.reduce((a, b) => a + b, 0) / times.length)}`, Math.min(H - 8, low + 38), 'c');
-    if (time - overAt > hold() && time % 1 < .7) center(usedTouch ? 'TOQUE PARA TENTAR DE NOVO' : 'ENTER: JOGAR DE NOVO', low + 26, '7');
+    if (time - overAt > hold() && !naming() && time % 1 < .7) center(usedTouch ? 'TOQUE PARA TENTAR DE NOVO' : 'ENTER: JOGAR DE NOVO', low + 26, '7');
+    if (naming()) drawNaming();
   }
 }
 function board(R) {        // quadro com os 5 melhores
-  const w = 96, h = 60, x = Math.round(W / 2 - w / 2), y = R.base - h + 2;
+  const w = 112, h = 60, x = Math.round(W / 2 - w / 2), y = R.base - h + 2;
   g.fillStyle = PAL[7]; g.fillRect(x - 1, y - 1, w + 2, h + 2);
   g.fillStyle = PAL[0]; g.fillRect(x, y, w, h);
   center('TOP 5', y + 5, '8'); if (!top5.length) center('A PARTIR DE ' + TOP_MIN, y + 31, 'a');
   for (let i = 0; i < 5; i++) {
     if (!top5.length) break;
     const e = top5[i], v = e ? String(e.p) : '-', stage = e?.w ? 'WAVE ' + e.w : '-', col = i === rank ? 'a' : top5[i] ? '7' : 'd', ly = y + 16 + i * 8;
-    text(String(i + 1), x + 10, ly, i === rank ? 'a' : 'e'); text(v, x + 48 - textW(v), ly, col);
+    text(String(i + 1), x + 8, ly, i === rank ? 'a' : 'e'); text(e ? e.n || '---' : '-', x + 18, ly, i === rank ? 'a' : e?.n ? 'b' : 'd'); text(v, x + 60 - textW(v), ly, col);
     text(stage, x + w - 8 - textW(stage), ly, i === rank ? 'a' : e?.w ? 'c' : 'd');
   }
 }
@@ -710,7 +771,8 @@ function update(dt) {
     const st = Math.floor(beat * 2);
     if (st !== lastStep) { lastStep = st; musicStep(st); }
   }
-  if (state === 'over' && time - overAt > hold() + BACK) toTitle();
+  if (naming()) { if (!nameT) { nameT = time; live.textContent = 'Você entrou no top 5! Digite três letras para o seu nome.'; } else if (time - nameT > NAME_IDLE) confirmName(); }
+  else if (state === 'over' && time - overAt > hold() + BACK) toTitle();
   if (state === 'title') { pos = time / 2; index = Math.round(pos); fill(); }
   else if (state === 'wave') updateWave(dt);
   else {

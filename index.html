@@ -34,7 +34,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:pi
 <script>
 'use strict';
 // ---------- Ajustes de jogo ----------
-const VERSION = 'V16';                                      // aparece na abertura; aumentar a cada publicação
+const VERSION = 'V17';                                      // aparece na abertura; aumentar a cada publicação
 const HAT_CHANCE = 0.42;                                   // chance de já vir de chapéu
 const timeLimit = s => Math.max(0.8, 4 * 0.96 ** s);       // segundos que o carrossel leva por personagem
 const TICKS = 4;                                           // tic-tacs por personagem
@@ -155,6 +155,9 @@ function musicStep(st) {
 
 // ---------- Estado ----------
 let state = 'title', index = 0, pos = 0, score = 0, clock = 0, reason = '';   // score = personagens atendidos (define a velocidade)
+// Turma da fábrica: preenche as vagas do top 5 até alguém passar (Noel, elfo, rena, sino, neve)
+const CREW = [{p: 5000, w: 6, n: 'NOE'}, {p: 4000, w: 5, n: 'ELF'}, {p: 3000, w: 4, n: 'REN'}, {p: 2000, w: 3, n: 'SIN'}, {p: 1000, w: 2, n: 'NEV'}];
+const crewName = list => [...CREW.map(c => c.n), 'GOR', 'FLO', 'VEL', 'TRE'].reverse().find(n => !list.some(e => e.n === n));      // para quem ficou sem nome
 let points = 0, top5 = [], rank = -1, pops = [];
 let beat = 0, lastStep = -1, bpm = 150, time = 0, overAt = 0, shake = 0, ticks = 0, usedTouch = matchMedia('(pointer:coarse)').matches;
 let wave = 1, done = 0, waveStart = -Infinity, waveEnd = Infinity, waveT = 0, pack = [], packed = 0, tied = false, deco = [];   // done = atendidos nesta wave; pack = quem vai para o saco
@@ -168,6 +171,9 @@ try {
     .map(e => ({p: e.p, w: Number.isInteger(e.w) ? e.w : 0, n: /^[A-Z-]{3}$/.test(e.n) ? e.n : ''}))
     .filter(e => Number.isFinite(e.p) && e.p >= TOP_MIN).sort((a, b) => b.p - a.p).slice(0, 5);
 } catch {}
+for (const e of top5) if (!/[A-Z]/.test(e.n)) e.n = crewName(top5);
+for (const c of [...CREW].reverse()) if (top5.length < 5 && !top5.some(e => e.n === c.n && e.p === c.p)) top5.push({...c});      // só ocupa vaga, nunca tira recorde de ninguém
+top5.sort((a, b) => b.p - a.p);
 const hi = () => Math.max(top5[0]?.p || TOP_MIN, points);
 let name = '', named = true, nameT = 0, fresh = false, keyHit = '', keyT = -9, lastName = '';      // fresh = nome da última vez, some ao digitar
 try { const n = localStorage.getItem('hat-name'); if (/^[A-Z]{3}$/.test(n)) lastName = n; } catch {}
@@ -175,7 +181,7 @@ const storeTop = () => { try { localStorage.setItem('hat-top5-v2', JSON.stringif
 function saveScore() {      // guarda no top 5; rank = posição desta partida, ou -1
   rank = -1; named = true;
   if (points < TOP_MIN) return;
-  const at = top5.filter(e => e.p >= points).length;
+  const at = top5.filter(e => e.p > points).length;
   if (at > 4) return;
   top5.splice(at, 0, {p: points, w: wave, n: ''}); top5.length = Math.min(5, top5.length); rank = at;
   named = false; name = lastName; fresh = !!name; nameT = 0; keyHit = '';
@@ -385,7 +391,7 @@ function pressKey(k) {
   live.textContent = name.length === 3 ? `${[...name].join(' ')}. Confirme com OK.` : k;
 }
 function confirmName() {
-  named = true; top5[rank].n = name.padEnd(3, '-'); storeTop();
+  named = true; top5[rank].n = name ? name.padEnd(3, '-') : crewName(top5); storeTop();
   if (name.length === 3) { lastName = name; try { localStorage.setItem('hat-name', name); } catch {} }
   overAt = time - hold() - .01;                      // o placar conta o tempo a partir de agora
   [72, 76, 79, 84].forEach((n, i) => tone(midi(n), .12, 'square', .05, 0, i * .07));
@@ -748,9 +754,8 @@ function board(R) {        // quadro com os 5 melhores
   const w = 112, h = 60, x = Math.round(W / 2 - w / 2), y = R.base - h + 2;
   g.fillStyle = PAL[7]; g.fillRect(x - 1, y - 1, w + 2, h + 2);
   g.fillStyle = PAL[0]; g.fillRect(x, y, w, h);
-  center('TOP 5', y + 5, '8'); if (!top5.length) center('A PARTIR DE ' + TOP_MIN, y + 31, 'a');
+  center('TOP 5', y + 5, '8');
   for (let i = 0; i < 5; i++) {
-    if (!top5.length) break;
     const e = top5[i], v = e ? String(e.p) : '-', stage = e?.w ? 'WAVE ' + e.w : '-', col = i === rank ? 'a' : top5[i] ? '7' : 'd', ly = y + 16 + i * 8;
     text(String(i + 1), x + 8, ly, i === rank ? 'a' : 'e'); text(e ? e.n || '---' : '-', x + 18, ly, i === rank ? 'a' : e?.n ? 'b' : 'd'); text(v, x + 60 - textW(v), ly, col);
     text(stage, x + w - 8 - textW(stage), ly, i === rank ? 'a' : e?.w ? 'c' : 'd');

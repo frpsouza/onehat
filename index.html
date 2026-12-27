@@ -34,7 +34,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:pi
 <script>
 'use strict';
 // ---------- Ajustes de jogo ----------
-const VERSION = 'V17';                                      // aparece na abertura; aumentar a cada publicação
+const VERSION = 'V18';                                      // aparece na abertura; aumentar a cada publicação
 const HAT_CHANCE = 0.42;                                   // chance de já vir de chapéu
 const timeLimit = s => Math.max(0.8, 4 * 0.96 ** s);       // segundos que o carrossel leva por personagem
 const TICKS = 4;                                           // tic-tacs por personagem
@@ -97,6 +97,8 @@ const DECO = [                             // enfeites que caem na comemoração
   '.7...7. ..777.. ccc7ccc ccc7ccc 7777777 ccc7ccc ccc7ccc',
   '.33.33. 3333333 .33833. ..888.. ...8... ....... .......'].map(p => bake(p.split(' ')));
 const BOLT = bake('...aa ..aa. .aaaa ...aa ..aa. .aa.. .a...'.split(' '));
+const CROSS = bake(['00.....00','080...080','0880.0880','.0880880.','..08880..','.0880880.','0880.0880','080...080','00.....00']);
+const HAND = bake(['..00......','.0770.....','.0770.....','.0770.....','.07700000.','0077077070','0777777770','0777777770','.077777770','..0777770.','...00000..']);
 const CHECK = bake(['.........00','........0b0','.......0bb0','00....0bb0.','0b0..0bb0..','0bb00bb0...','.0bbbb0....','..0bb0.....','...00......'].map(r => r.padEnd(11, '.')));
 const SKULL = bake('.111. 11111 17171 11111 .111. .171.'.split(' '));
 
@@ -197,8 +199,8 @@ function nextKind() {      // sorteia sem repetir ninguém que ainda esteja na r
 function person(i) {
   if (!folk.has(i)) {
     let hat = Math.random() < HAT_CHANCE;
-    if (state === 'play' && i < index) hat = true; else if (i === 0) hat = false; else if (i === 1) hat = true;    // os dois primeiros ensinam a regra
-    if (hat === runHat) { if (++runLen > 3) { hat = !hat; runLen = 1; } } else runLen = 1;
+    if (state === 'title') hat = i < index || demoStep(i).hat; else if (state === 'play' && i < index) hat = true; else if (i === 0) hat = false; else if (i === 1) hat = true;    // os dois primeiros ensinam a regra
+    if (state !== 'title' && hat === runHat) { if (++runLen > 3) { hat = !hat; runLen = 1; } } else runLen = 1;
     runHat = hat;
     folk.set(i, {kind: nextKind(), hat, color: hat ? HAT_COLORS[Math.random() * HAT_COLORS.length | 0] : '8', put: -9, extra: -9, happy: 0, landed: true});
   }
@@ -217,7 +219,7 @@ function start() {
 const boss = () => state === 'over' && person(index).extra > 0;      // chapéu sobre chapéu: o Papai Noel aparece
 const hold = () => boss() ? 4.2 : 2.8;      // pausa no fim do jogo: só depois aparecem o placar e o convite para jogar de novo
 const BACK = 8;                             // segundos de placar antes de voltar sozinho para a abertura
-function toTitle() { state = 'title'; waveStart = -Infinity; waveEnd = Infinity; deco = []; folk = new Map(); recent = []; runHat = null; runLen = 0; bits2 = []; pops = []; clock = 0; lastStep = -1; beat = 0; bpm = 150; pos = time / 2; index = Math.round(pos); fill(); }
+function toTitle() { state = 'title'; waveStart = -Infinity; waveEnd = Infinity; deco = []; folk = new Map(); recent = []; runHat = null; runLen = 0; bits2 = []; pops = []; clock = 0; lastStep = -1; beat = 0; bpm = 150; demoN = index = 0; demoAt = time; demoDid = false; pos = -1; fill(); }
 function lose(why) {
   state = 'over'; reason = why; overAt = time; overPos = pos; landedBoss = false; shake = calm.matches ? 0 : 0.4;
   saveScore();
@@ -260,6 +262,56 @@ function next(why = 'FICOU SEM CHAPÉU!') {
   if (index >= waveEnd) return endWave();
   fill();
 }
+// ---------- Demo da abertura: o jogo se joga sozinho e ensina as regras ----------
+// at = instante do gesto; go = quando a fila anda; end = fim do passo; dir = sentido da mãozinha
+const DEMO = [
+  {hat: false, at: 1.7, go: 2.5, end: 2.6, dir: 1, say: ['SEM CHAPÉU', 'DESLIZE P/ CIMA OU BAIXO', 'SETA P/ BAIXO OU X']},
+  {hat: true, at: 1.7, go: 1.7, end: 2.7, dir: 1, say: ['JÁ TEM CHAPÉU', 'DESLIZE PARA O LADO', 'SETA PARA O LADO']},
+  {hat: false, at: .55, go: 1, end: 1.05, dir: -1, fast: true, say: ['SEJA RÁPIDO', 'E GANHE BÔNUS!']},
+  {hat: true, at: .5, go: .5, end: 1.7, dir: -1, fast: true, say: ['SEJA RÁPIDO', 'E GANHE BÔNUS!']},
+  {hat: true, at: 1.6, go: 3.5, end: 3.5, dir: 1, bad: true, say: ['CHAPÉU SOBRE CHAPÉU?', 'NÃO! O NOEL FICA BRAVO']},
+  {hat: false, at: 1.7, go: 3.8, end: 3.8, bad: true, miss: true, say: ['PASSOU SEM CHAPÉU?', 'NÃO! ELE SAI CHORANDO']},
+];
+let demoN = 0, demoAt = 0, demoDid = false;
+const demoStep = n => DEMO[(n % DEMO.length + DEMO.length) % DEMO.length];
+function updateDemo(dt) {
+  if (time - demoAt >= demoStep(demoN).end) { demoAt += demoStep(demoN).end; demoN++; demoDid = false; }
+  const d = demoStep(demoN), t = time - demoAt, p = person(demoN);
+  if (!demoDid && t >= d.at) {
+    demoDid = true; if (!d.miss) elfT = time;
+    if (d.miss) p.cry = p.bad = time;
+    else if (d.bad) { elfK = 'hat'; clawT = time; p.fx = clawX; p.extra = time; p.bad = time + .2; }
+    else if (d.hat) { elfK = 'next'; p.ok = okT = p.happy = time; }
+    else { elfK = 'hat'; clawT = time; p.fx = clawX; p.hat = true; p.put = time; p.landed = false; p.ok = time + .2; }
+  }
+  index = demoN + (t >= d.go ? 1 : 0);
+  const goal = d.miss ? demoN - .4 + t * .5 : index - (index > demoN ? .4 : .4 - Math.min(t, 1.6) * .2);
+  pos = Math.max(pos, pos + (goal - pos) * (1 - Math.exp(-dt * 14)));
+  fill();
+}
+function drawArrow(x, y, dx, dy, c) {      // seta 7x7 centrada em x, y
+  g.fillStyle = PAL[c];
+  for (let i = 0; i < 4; i++) dx ? g.fillRect(x + dx * (3 - i), y - i, 1, 1 + i * 2) : g.fillRect(x - i, y + dy * (3 - i), 1 + i * 2, 1);
+  dx ? g.fillRect(x - (dx > 0 ? 3 : 0), y - 1, 4, 3) : g.fillRect(x - 1, y - (dy > 0 ? 3 : 0), 3, 4);
+}
+function drawDemo(R, low) {
+  const d = demoStep(demoN), t = time - demoAt, span = d.fast ? .3 : .5, f = clamp((t - d.at + span) / span, 0, 1);
+  center(d.say[0], low + 13, d.bad ? '8' : 'e'); center(!usedTouch && d.say[2] || d.say[1], low + 23, '7');
+  if (d.fast) for (let i = 0; i < 3; i++) for (const s of [-1, 1]) if ((Math.floor(time * 10) + i) % 3) g.drawImage(BOLT, Math.round(W / 2 + s * (36 + i * 7)) - 2, low + 16);
+  if (d.miss || t < d.at - span - .3 || t > d.at + (d.hat && !d.bad ? .1 : .35)) return;
+  const side = d.hat && !d.bad, cx = Math.round(lineX(demoN - pos));
+  if (!usedTouch) {                         // tecla sendo apertada
+    const down = f >= 1 ? 2 : 0, x = cx + 26, y = R.base - 36;
+    g.fillStyle = PAL[0]; g.fillRect(x - 1, y - 1, 19, 20); g.fillStyle = PAL[d2(down)]; g.fillRect(x, y + 3, 17, 15); g.fillStyle = PAL[7]; g.fillRect(x, y + down, 17, 14);
+    drawArrow(x + 8, y + 7 + down, side ? d.dir : 0, side ? 0 : 1, '1');
+    return;
+  }
+  const e = f * f * (3 - 2 * f), at = k => side ? [cx + d.dir * (k - .5) * 46, R.base - 22] : [cx + 2, R.base - 24 + d.dir * (k - .5) * 40];
+  for (let i = 0; i < 6; i++) { const k = e * i / 6; if (e < .05) break; const [x, y] = at(k); g.fillStyle = PAL[i > 3 ? '7' : 'c']; g.fillRect(Math.round(x) - 1, Math.round(y) - 1, 3, 3); }     // rastro do dedo
+  const [x, y] = at(e); g.drawImage(HAND, Math.round(x) - 5, Math.round(y) - 1, 20, 22);
+}
+const d2 = down => down ? '5' : '6';
+
 // ---------- Fim da wave: a encomenda vai para o saco ----------
 const PACK_IN = 1.1, WALK = .45, LEAP = .42, step = () => clamp(2.6 / pack.length, .16, .28);
 const packAt = i => PACK_IN + i * step() + WALK + LEAP;                       // instante em que o boneco i cai no saco
@@ -577,7 +629,7 @@ function belt(R) {         // esteira andando da direita para a esquerda
 function drawClaw(R) {     // garra no trilho: acompanha o boneco da vez e solta o gorro
   const t = time - clawT, y = R.rail;
   g.fillStyle = PAL[5]; g.fillRect(-4, y, W + 8, 3); g.fillStyle = PAL[6]; g.fillRect(-4, y, W + 8, 1);
-  if (state === 'wave' || state === 'title' && R.rail < R.top + 30) return;
+  if (state === 'wave') return;
   const open = t < .28, empty = t < .4, x = Math.round(clawX);
   let up = t < .28 ? 0 : t < .4 ? (t - .28) / .12 : t < .55 ? 1 - (t - .4) / .15 : 0;       // sobe, pega outro gorro e desce
   if (boss()) up = clamp((time - overAt - .3) / .2, 0, 1);
@@ -638,8 +690,8 @@ function drawBoss(R) {     // Papai Noel vem lá do fundo, por trás da esteira,
     if (i === 2) g.drawImage(SKULL, X - 2, Y, 12, 15); else text(all[(i * 3 + n) % 7], X, Y, '8210'[(i + n) % 4], 3);
   }
 }
-function weep(L, T, w, s, [ex, ey], base) {
-  const t = time - overAt;
+function weep(L, T, w, s, [ex, ey], base, since) {
+  const t = time - since;
   const y0 = T + (ey + 1) * s;
   for (const side of [-1, 1]) {
     const x = side < 0 ? L + ex * s : L + w - (ex + 1) * s;
@@ -657,11 +709,11 @@ function drawPerson(p, o, R) {
      x = lineX(o);
   let y = R.base - Math.round(Math.abs(Math.sin(beat * Math.PI)) * 2);
   if (p.happy) y -= Math.abs(Math.sin((time - p.happy) * Math.PI / 0.32)) * (calm.matches ? 3 : 12);   // pula feliz até sumir
-  const lost = state === 'over' && p === folk.get(index), cry = lost && !p.hat;
+  const lost = state === 'over' && p === folk.get(index), cry = lost && !p.hat || !!p.cry;
   const jx = lost && !calm.matches && time - overAt < 0.6 ? Math.sin(time * 60) * 2 : 0;
   const w = Math.round(img.width * s), h = Math.round(img.height * s * (cry ? 0.95 + Math.sin(time * 14) * 0.04 : 1)), L = Math.round(x - w / 2 + jx), T = Math.round(y - h);
   g.drawImage(img, L, T, w, h);
-  if (cry) weep(L, T, w, s, eye, R.base);
+  if (cry) weep(L, T, w, s, eye, R.base, p.cry || overAt);
   const hatAt = (born, color, lift) => {
     const im = HATS[color], hw = Math.round(im.width * s), hh = Math.round(im.height * s);
     const ty = T + sit * s - hh - lift * s, t = clamp((time - born) / 0.2, 0, 1), from = R.base - 76, X = t < 1 ? (p.fx ?? x) + (x - (p.fx ?? x)) * t : x;   // cai da garra
@@ -679,7 +731,11 @@ function drawPerson(p, o, R) {
   }
   if (p.ok) {              // visto verde salta em cima de quem passou certo
     const t = time - p.ok, k = t < .1 ? 1 + t * 20 : t < .18 ? 3 : 2;
-    if (t < .75) g.drawImage(CHECK, Math.round(clamp(x, 18, W) - 5.5 * k), Math.round(R.base - 50 - 4.5 * k - Math.min(t, .3) * 14), 11 * k, 9 * k);
+    if (t >= 0 && t < .75) g.drawImage(CHECK, Math.round(clamp(x, 18, W) - 5.5 * k), Math.round(R.base - 50 - 4.5 * k - Math.min(t, .3) * 14), 11 * k, 9 * k);
+  }
+  if (p.bad && time > p.bad && time - p.bad < 1.5) {      // xis vermelho (só na demo)
+    const t = time - p.bad, k = t < .1 ? 1 + t * 20 : t < .18 ? 3 : 2;
+    g.drawImage(CROSS, Math.round(clamp(x + 24, 12, W - 12) - 4.5 * k + (t < .4 && !calm.matches ? Math.sin(time * 50) * 2 : 0)), Math.round(R.base - 40 - 4.5 * k), 9 * k, 9 * k);
   }
   if (p.extra > 0) hatAt(p.extra, '8', 5);
 }
@@ -710,9 +766,11 @@ function draw() {
   if (!boss()) drawClaw(R);
   const top = R.top, low = R.tx;
   if (state === 'title') {
-    const ty = Math.min(top, R.rail - 22 < 4 ? 4 : top); shadow('EVERYBODY', ty, '7', 2); shadow('GETS A HAT', ty + 13, '8', 2);
+    const big = (s, x, y, c, plate) => { x -= textW(s, 2) / 2; if (plate) { g.fillStyle = PAL[0]; g.fillRect(Math.round(x) - 5, y - 4, textW(s, 2) + 10, 20); g.fillStyle = PAL.a; g.fillRect(Math.round(x) - 5, y - 4, textW(s, 2) + 10, 1); g.fillRect(Math.round(x) - 5, y + 15, textW(s, 2) + 10, 1); } text(s, x, y + 2, '2', 2); text(s, x, y, c, 2); };
+    if (W >= 200 && !R.under) { const o = Math.min(98, W / 2 - 46); big('EVERYBODY', W / 2 - o, 24, '7', true); big('GETS A HAT', W / 2 + o, 24, '8', true); }      // tela larga: um de cada lado da garra
+    else { const tight = R.rail < top + 30; big('EVERYBODY', W / 2, tight ? 1 : top, '7'); big('GETS A HAT', W / 2, tight ? 12 : top + 13, '8'); }
     if (time % 1 < 0.7) center(usedTouch ? 'TOQUE PARA JOGAR' : 'ENTER PARA JOGAR', low, 'a');
-    help(low + 13);
+    drawDemo(R, low);
     center(VERSION, H - 9, 'd');
     return;
   }
@@ -761,12 +819,6 @@ function board(R) {        // quadro com os 5 melhores
     text(stage, x + w - 8 - textW(stage), ly, i === rank ? 'a' : e?.w ? 'c' : 'd');
   }
 }
-function help(y) {
-  const rows = usedTouch ? [['SEM CHAPÉU', 'P/ CIMA OU BAIXO'], ['COM CHAPÉU', 'P/ O LADO']]
-                         : [['SEM CHAPÉU', 'SETA BAIXO OU X'], ['COM CHAPÉU', 'SETA DIREITA']];
-  const x = Math.round(W / 2 - 53);
-  rows.forEach(([a, b], i) => { text(a, x, y + i * 11, 'e'); text(b, x + 47, y + i * 11, '7'); });
-}
 
 // ---------- Laço principal ----------
 function update(dt) {
@@ -778,7 +830,7 @@ function update(dt) {
   }
   if (naming()) { if (!nameT) { nameT = time; live.textContent = 'Você entrou no top 5! Digite três letras para o seu nome.'; } else if (time - nameT > NAME_IDLE) confirmName(); }
   else if (state === 'over' && time - overAt > hold() + BACK) toTitle();
-  if (state === 'title') { pos = time / 2; index = Math.round(pos); fill(); }
+  if (state === 'title') updateDemo(dt);
   else if (state === 'wave') updateWave(dt);
   else {
     if (state === 'play') {
@@ -797,7 +849,7 @@ function update(dt) {
     pos += (goal - pos) * (1 - Math.exp(-dt * 20));
     }
   }
-  const cx = state === 'title' || state === 'wave' ? W / 2 : clamp(lineX(index - pos), 24, W - 24);
+  const cx = state === 'wave' ? W / 2 : clamp(lineX(index - pos), 24, W - 24);
   clawX += (cx - clawX) * (1 - Math.exp(-dt * 18));
   for (const [i, p] of folk) p.big = (p.big || 0) + ((i === index) - (p.big || 0)) * (1 - Math.exp(-dt * 16));
   for (const b of bits2) { b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 220 * dt; b.life -= dt; }

@@ -34,12 +34,13 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:pi
 <script>
 'use strict';
 // ---------- Ajustes de jogo ----------
-const VERSION = 'V12';                                      // aparece na abertura; aumentar a cada publicação
+const VERSION = 'V13';                                      // aparece na abertura; aumentar a cada publicação
 const HAT_CHANCE = 0.42;                                   // chance de já vir de chapéu
 const timeLimit = s => Math.max(0.8, 4 * 0.96 ** s);       // segundos que o carrossel leva por personagem
 const TICKS = 4;                                           // tic-tacs por personagem
 const waveSize = w => Math.min(16, 6 + w * 2);            // bonecos por encomenda: 8, 10, 12, 14, 16...
 const level = () => (wave - 1) * 5 + done;                 // cada wave começa mais devagar do que a anterior terminou, e mais rápida do que começou
+const FAST = [[.4, 30], [.6, 20], [.9, 10]];               // bônus de rapidez: [até quantos segundos, pontos]
 const TOP_MIN = 1000;                                      // pontos mínimos para entrar no top 5
 const PT_SWIPE = 50, PT_HAT = 30, PT_AUTO = 20;            // já tinha chapéu e passou na mão | colocou o chapéu | já tinha e saiu sozinho
 const tempo = s => Math.min(250, 150 + s * 2);             // BPM da música
@@ -95,6 +96,7 @@ const DECO = [                             // enfeites que caem na comemoração
   '...6... ..888.. .88788. .87888. .88888. ..888.. .......',
   '.7...7. ..777.. ccc7ccc ccc7ccc 7777777 ccc7ccc ccc7ccc',
   '.33.33. 3333333 .33833. ..888.. ...8... ....... .......'].map(p => bake(p.split(' ')));
+const BOLT = bake('...aa ..aa. .aaaa ...aa ..aa. .aa.. .a...'.split(' '));
 const CHECK = bake(['.........00','........0b0','.......0bb0','00....0bb0.','0b0..0bb0..','0bb00bb0...','.0bbbb0....','..0bb0.....','...00......'].map(r => r.padEnd(11, '.')));
 const SKULL = bake('.111. 11111 17171 11111 .111. .171.'.split(' '));
 
@@ -156,6 +158,7 @@ let state = 'title', index = 0, pos = 0, score = 0, clock = 0, reason = '';   //
 let points = 0, top5 = [], rank = -1, pops = [];
 let beat = 0, lastStep = -1, bpm = 150, time = 0, overAt = 0, shake = 0, ticks = 0, usedTouch = matchMedia('(pointer:coarse)').matches;
 let wave = 1, done = 0, waveStart = -Infinity, waveEnd = Infinity, waveT = 0, pack = [], packed = 0, tied = false, deco = [];   // done = atendidos nesta wave; pack = quem vai para o saco
+let times = [];           // tempo de cada swipe certo desta partida, em segundos
 let clawX = 0, clawT = -9, okT = -9, streak = 0, elfT = -9, elfK = '', landedBoss = false, overPos = 0, folk = new Map(), bits2 = [], recent = [], runHat = null, runLen = 0;
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
 try {
@@ -191,7 +194,7 @@ function person(i) {
 const gap = () => clamp(Math.round(W * 0.44), 56, 90), span = () => Math.ceil(W / 2 / gap()) + 1;   // distância na fila e quantos cabem de cada lado
 function fill() { const n = span(); for (let i = Math.max(waveStart, index - n); i <= index + n + 2 && i < waveEnd; i++) person(i); for (const k of folk.keys()) if (k < index - n - 1) folk.delete(k); }
 function start() {
-  wave = 1; done = 0; pack = []; deco = []; waveStart = -Infinity; waveEnd = waveSize(1);
+  times = []; wave = 1; done = 0; pack = []; deco = []; waveStart = -Infinity; waveEnd = waveSize(1);
   folk = new Map(); runHat = null; runLen = 0; index = 0; pos = -1; score = 0; clock = 0; ticks = 0; points = 0; streak = 0; okT = -9; clawT = -9; rank = -1; pops = []; reason = '';
   for (let i = -span() - 1; i < 0; i++) folk.set(i, {kind: nextKind(), hat: true, color: '8', put: -9, extra: -9, happy: 0, landed: true});
   for (let i = 0; i <= span(); i++) person(i);
@@ -211,7 +214,16 @@ function lose(why) {
   else for (let i = 0; i < 4; i++) tone(620 - i * 50, 0.3, 'triangle', 0.09, 380 - i * 40, 0.7 + i * 0.42);   // buá, buá
   live.textContent = `${why} ${person(index).hat ? 'O Papai Noel ficou bravo com você. ' : ''}Fim de jogo, ${points} pontos. Recorde: ${hi()}.`;
 }
-function earn(n) { points += n; pops.push({s: '+' + n, life: 0.8}); }
+function earn(n) { points += n; pops = pops.filter(p => p.bolts); pops.push({s: '+' + n, life: 0.8}); }
+function quick() {         // mede o swipe: do instante em que o boneco vira o da vez até a ação
+  const t = clock, i = FAST.findIndex(([max]) => t <= max);
+  times.push(t);
+  if (i < 0) return;
+  points += FAST[i][1];
+  pops = pops.filter(p => !p.bolts); pops.push({s: secs(t) + ' +' + FAST[i][1], bolts: 3 - i, life: 1.1});
+  for (let k = 0; k < 3 - i; k++) tone(1400 + k * 500, .07, 'square', .03, 2200 + k * 600, .02 + k * .05);
+}
+const secs = t => t.toFixed(2) + 'S';
 function cheer(p) {        // acertou o swipe: visto verde, estrelas, luzes da esteira, elfo comemora, som e vibração
   const R = ring(), x = lineX(index - pos);
   p.ok = okT = time; streak = Math.min(streak + 1, 8);
@@ -223,7 +235,7 @@ function next(why = 'FICOU SEM CHAPÉU!') {
   if (!person(index).hat) return lose(why);
   const p = person(index); if (!p.happy) p.happy = time;     // de chapéu, sai pulando
   const byHand = why === 'FICOU SEM CHAPÉU!';
-  if (p.put < 0) { earn(byHand ? PT_SWIPE : PT_AUTO); if (byHand) cheer(p); else streak = 0; }     // quem ganhou chapéu já pontuou
+  if (p.put < 0) { earn(byHand ? PT_SWIPE : PT_AUTO); if (byHand) { quick(); cheer(p); } else streak = 0; }     // quem ganhou chapéu já pontuou
   pack.push({kind: p.kind, color: p.color});
   score++; done++; index++; clock = 0; bpm = tempo(level());
   tone(500, 0.07, 'square', 0.035, 900);
@@ -331,7 +343,7 @@ function giveHat() {
   if (!p.landed) return;      // o gorro ainda está no ar
   clawT = time; p.fx = clawX;
   if (p.hat) { p.extra = time; return lose('JÁ TINHA CHAPÉU!'); }
-  p.hat = true; p.put = time; p.landed = false; earn(PT_HAT);
+  p.hat = true; p.put = time; p.landed = false; earn(PT_HAT); quick();
   tone(300, 0.12, 'square', 0.04, 800);
 }
 function act(kind) {       // 'next' | 'hat' | 'go'
@@ -633,7 +645,13 @@ function draw() {
     text(v, l, top + 10, '2', 2); text(v, l, top + 8, col, 2);
   };
   if (!boss()) mark('SCORE', points, W / 2 - side, '7'); if (!boss()) mark('HI', hi(), W / 2 + side, points && points >= hi() ? 'a' : '6');
-  for (const p of pops) text(p.s, W / 2 - side - textW(p.s) / 2, top + 37 - (0.8 - p.life) * 12, 'a');
+  for (const p of pops) {
+    if (!p.bolts) { text(p.s, W / 2 - side - textW(p.s) / 2, top + 35 - (0.8 - p.life) * 10, 'a'); continue; }
+    const w = textW(p.s) + p.bolts * 6 + 7, x = Math.round(clamp(W / 2 - side - w / 2, 2, W)), y = top + 43;       // plaquinha: raios, tempo e bônus
+    g.fillStyle = PAL[p.bolts === 3 ? 'a' : 'c']; g.fillRect(x - 1, y - 1, w + 2, 13); g.fillStyle = PAL[0]; g.fillRect(x, y, w, 11);
+    for (let k = 0; k < p.bolts; k++) g.drawImage(BOLT, x + 3 + k * 6, y + 2);
+    text(p.s, x + p.bolts * 6 + 4, y + 3, p.bolts === 3 ? 'a' : '7');
+  }
   if (state !== 'over') {
     const n = `${done}/${waveSize(wave)}`, w = `WAVE ${wave}`, y = Math.min(H - 8, low + 37), x = W / 2 - (textW(w) + 7 + textW(n)) / 2;
     text(w, x, y, 'e'); text(n, x + textW(w) + 7, y, 'a');
@@ -649,6 +667,7 @@ function draw() {
     if (time - overAt > hold()) board(R);      // antes disso dá para ver o erro (ou o choro)
     shadow(reason, low, '8', 1);
     center(rank === 0 ? 'NOVO RECORDE!' : rank > 0 ? 'ENTROU NO TOP 5!' : 'VOCÊ FEZ ' + points + ' NA WAVE ' + wave, low + 13, rank >= 0 ? 'a' : '6');
+    if (times.length) center(`MELHOR ${secs(Math.min(...times))}  MÉDIA ${secs(times.reduce((a, b) => a + b, 0) / times.length)}`, Math.min(H - 8, low + 38), 'c');
     if (time - overAt > hold() && time % 1 < .7) center(usedTouch ? 'TOQUE PARA TENTAR DE NOVO' : 'ENTER: JOGAR DE NOVO', low + 26, '7');
   }
 }

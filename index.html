@@ -34,7 +34,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:pi
 <script>
 'use strict';
 // ---------- Ajustes de jogo ----------
-const VERSION = 'V20';                                      // aparece na abertura; aumentar a cada publicação
+const VERSION = 'V21';                                      // aparece na abertura; aumentar a cada publicação
 const HAT_CHANCE = 0.42;                                   // chance de já vir de chapéu
 const timeLimit = s => Math.max(0.8, 4 * 0.96 ** s);       // segundos que o carrossel leva por personagem
 const TICKS = 4;                                           // tic-tacs por personagem
@@ -411,11 +411,14 @@ const DEMO = [
   {hat: true, at: 1.5, go: 1.5, end: 2.5, dir: 1, pts: PT_SWIPE, part: 'ALAVANCA', say: ['COM CHAPÉU: AVANCE A ESTEIRA', 'DESLIZE PARA O LADO', 'SETA PARA O LADO']},
   {hat: true, at: 1.6, go: 1.6, end: 2.4, auto: true, pts: PT_AUTO, say: ['COM CHAPÉU, SEM FAZER NADA', 'SAI SOZINHO E VALE MENOS']},
   {hat: false, at: .4, go: 1.4, end: 1.5, dir: -1, fast: true, pts: PT_HAT, plus: FAST[0][1], part: 'BOTÃO', say: ['FOI RÁPIDO?', `BÔNUS DE ATÉ +${FAST[0][1]}`]},
-  {hat: true, at: 1.3, go: 2.8, end: 2.8, dir: 1, bad: true, part: 'BOTÃO', say: ['CHAPÉU SOBRE CHAPÉU', 'FIM DE JOGO!']},
-  {hat: false, at: 1.5, go: 2.9, end: 2.9, bad: true, miss: true, say: ['PASSOU SEM CHAPÉU', 'FIM DE JOGO!']},
+  {hat: true, at: 1, go: 3.3, end: 3.3, dir: 1, bad: true, part: 'BOTÃO', say: ['CHAPÉU SOBRE CHAPÉU', 'O NOEL FICA BRAVO: FIM DE JOGO!']},
+  {hat: false, at: 1.4, go: 2.7, end: 2.7, bad: true, miss: true, say: ['PASSOU SEM CHAPÉU', 'FIM DE JOGO!']},
 ];
 let demoN = 0, demoAt = 0, demoDid = false;
 const demoStep = n => DEMO[(n % DEMO.length + DEMO.length) % DEMO.length];
+// há quanto tempo o Noel bravo está em cena (-1 = não está); na demo ele vem mais depressa e se abaixa no fim
+const bossT = () => { if (boss()) return time - overAt; const d = demoStep(demoN), t = time - demoAt; return state === 'title' && d.bad && !d.miss && t >= d.at ? (t - d.at) * 1.6 : -1; };
+const bossSink = () => state === 'title' ? clamp((time - demoAt - demoStep(demoN).end + .25) / .25, 0, 1) : 0;
 function updateDemo(dt) {
   if (time - demoAt >= demoStep(demoN).end) { demoAt += demoStep(demoN).end; demoN++; demoDid = false; }
   const d = demoStep(demoN), t = time - demoAt, p = person(demoN);
@@ -791,7 +794,7 @@ function drawClaw(R) {     // garra no trilho: acompanha o boneco da vez e solta
   if (state === 'wave') return;
   const open = t < .28, empty = t < .4, x = Math.round(clawX);
   let up = t < .28 ? 0 : t < .4 ? (t - .28) / .12 : t < .55 ? 1 - (t - .4) / .15 : 0;       // sobe, pega outro gorro e desce
-  if (boss()) up = clamp((time - overAt - .3) / .2, 0, 1);
+  if (bossT() >= 0) up = clamp((bossT() - .3) / .2, 0, 1) * (1 - bossSink());
   const hy = R.base - 76 - Math.round(up * 8), hub = hy - 9;                                 // hy = topo do gorro
   g.fillStyle = PAL[6]; g.fillRect(x - 1, y + 3, 2, Math.max(0, hub - y - 3));
   g.fillStyle = PAL[9]; g.fillRect(x - 8, y - 2, 16, 6); g.fillStyle = PAL[0]; g.fillRect(x - 6, y + 2, 3, 3); g.fillRect(x + 3, y + 2, 3, 3);
@@ -803,7 +806,7 @@ function drawClaw(R) {     // garra no trilho: acompanha o boneco da vez e solta
   }
 }
 function drawElf(R) {      // o jogador: aperta o botão da garra e puxa a alavanca da esteira
-  const t = time - elfT, scared = boss() && time - overAt > .5, fest = state === 'wave' && tied, quickYay = time - bonus.t > .2 && time - bonus.t < .63, yay = fest || quickYay && !scared || elfK === 'next' && time - okT > .12 && time - okT < .55, toss = false, hold_ = state === 'title' ? .6 : .25, press = elfK === 'hat' && t < hold_, pull = elfK === 'next' && t < hold_;
+  const t = time - elfT, scared = bossT() > .5, fest = state === 'wave' && tied, quickYay = time - bonus.t > .2 && time - bonus.t < .63, yay = fest || quickYay && !scared || elfK === 'next' && time - okT > .12 && time - okT < .55, toss = false, hold_ = state === 'title' ? .6 : .25, press = elfK === 'hat' && t < hold_, pull = elfK === 'next' && t < hold_;
   const x = Math.round(R.ex + (scared && !calm.matches ? Math.sin(time * 50) : 0)), f = R.ef, y = f - 40 - (toss ? Math.round(Math.sin(t / .3 * Math.PI) * 4) : yay ? Math.round(Math.abs(Math.sin((fest ? time * .55 : quickYay ? time - bonus.t - .2 : time - okT - .12) / .215 * Math.PI)) * 5) : 0);
   const px = Math.round(R.ex) + 22;                                                                             // painel com alavanca
   g.fillStyle = PAL[5]; g.fillRect(px, f - 13, 16, 13); g.fillStyle = PAL[6]; g.fillRect(px, f - 13, 16, 2);
@@ -822,15 +825,15 @@ function drawElf(R) {      // o jogador: aperta o botão da garra e puxa a alava
   else { g.fillStyle = PAL[3]; g.fillRect(x + 10, y + 25, 8 + (pull ? -2 : 0), 4); g.fillStyle = PAL.f; g.fillRect(x + 18 + (pull ? -2 : 0), y + 23, 4, 4); }
 }
 function drawBoss(R) {     // Papai Noel vem lá do fundo, por trás da esteira, até ficar enorme, e xinga
-  const t = time - overAt - .4; if (t < 0) return;
+  const t = bossT() - .4, sink = bossSink(); if (t < 0) return;
   const COME = 1.1, d = clamp(t / COME, 0, 1), near = .35 + .65 * d * d;       // cresce mais rápido perto
   const rise = Math.sin(d * Math.PI / 2);      // começa abaixado, escondido pela esteira, e vai surgindo
   const wide = W >= 240, k = (wide || R.base >= 120 ? 3 : 2) * near, w = Math.round(NOEL.width * k), h = Math.round(NOEL.height * k);
   const rage = d >= 1 && !calm.matches ? Math.round(Math.sin(time * 40)) : 0;
   const step = calm.matches || d >= 1 ? 0 : Math.sin(t * 17);                    // passos pesados
-  const cx = Math.round(W / 2 - clamp((clawX - W / 2) * 2, -1, 1) * (wide ? 30 : 9)) + rage + Math.round(step * 5 * near), y = Math.round(R.base - (h - (wide ? 0 : k * 3)) * rise - Math.abs(step) * 3 * rise);
+  const cx = Math.round(W / 2 - clamp((clawX - W / 2) * 2, -1, 1) * (wide ? 30 : 9)) + rage + Math.round(step * 5 * near), y = Math.round(R.base - (h - (wide ? 0 : k * 3)) * rise * (1 - sink) - Math.abs(step) * 3 * rise);
   g.save(); g.beginPath(); g.rect(-8, -8, W + 16, R.base + 8); g.clip();          // a esteira esconde o que está abaixo dela
-  if (d >= 1 && !landedBoss) { landedBoss = true; if (!calm.matches) shake = .35; tone(90, .35, 'square', .1, 35); }
+  if (state === 'over' && d >= 1 && !landedBoss) { landedBoss = true; if (!calm.matches) shake = .35; tone(90, .35, 'square', .1, 35); }
   g.drawImage(NOEL, Math.round(cx - w / 2), y, w, h);
   const box = (c, x, y, w, h) => { const X = Math.round(x), Y = Math.round(y); g.fillStyle = PAL[c]; g.fillRect(X, Y, Math.round(x + w) - X, Math.round(y + h) - Y); };
   for (const s of [-1, 1]) {       // punhos no ar
@@ -838,7 +841,7 @@ function drawBoss(R) {     // Papai Noel vem lá do fundo, por trás da esteira,
     box(8, ax, ay, 4 * k, y + 29 * k - ay); box(7, ax - k / 3, ay - k, 4.67 * k, 2 * k); box(0, ax, ay - 5 * k, 4 * k, 4 * k);
   }
   g.restore();
-  if (t < COME + .15) return;      // balão de xingamento
+  if (t < COME + .15 || sink > 0) return;      // balão de xingamento
   const bw = 88, bh = 25, bx = wide ? cx + w / 2 + 22 : Math.round(W / 2 - bw / 2), by = wide ? y + 14 : Math.max(3, y - bh - 5);
   g.fillStyle = PAL[0]; g.fillRect(bx - 1, by + 1, bw + 2, bh - 2); g.fillRect(bx + 1, by - 1, bw - 2, bh + 2);
   g.fillStyle = PAL[7]; g.fillRect(bx, by + 1, bw, bh - 2); g.fillRect(bx + 1, by, bw - 2, bh);
@@ -915,7 +918,7 @@ function draw() {
   if (state === 'sleigh') return drawSleigh();
   backdrop();
   const R = ring();
-  if (boss()) { drawClaw(R); drawBoss(R); }
+  if (bossT() >= 0) { drawClaw(R); drawBoss(R); }
   if (state === 'wave') drawWaveSanta(R);
   belt(R); drawElf(R);
   const list = [...folk].map(([i, p]) => [p, i - pos]).filter(([, o]) => Math.abs(o) < span() + 1).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
@@ -923,11 +926,12 @@ function draw() {
   if (state === 'wave') drawPack(R);
   for (const b of bits2) { if (b.img) { g.drawImage(b.img, Math.round(b.x - 3), Math.round(b.y - 3)); continue; } g.fillStyle = PAL[b.c]; g.fillRect(Math.round(b.x), Math.round(b.y), 2, 2); }
 
-  if (!boss()) drawClaw(R);
+  if (bossT() < 0) drawClaw(R);
   const top = R.top, low = R.tx;
   if (state === 'title') {
     const big = (s, x, y, c, plate) => { x -= textW(s, 2) / 2; if (plate) { g.fillStyle = PAL[0]; g.fillRect(Math.round(x) - 5, y - 4, textW(s, 2) + 10, 20); g.fillStyle = PAL.a; g.fillRect(Math.round(x) - 5, y - 4, textW(s, 2) + 10, 1); g.fillRect(Math.round(x) - 5, y + 15, textW(s, 2) + 10, 1); } text(s, x, y + 2, '2', 2); text(s, x, y, c, 2); };
-    if (W >= 200 && !R.under) { const o = Math.min(98, W / 2 - 46); big('EVERYBODY', W / 2 - o, 24, '7', true); big('GETS A HAT', W / 2 + o, 24, '8', true); }      // tela larga: um de cada lado da garra
+    if (bossT() > 1.6 && !bossSink()) {}                // o balão do Noel toma o lugar do título
+    else if (W >= 200 && !R.under) { const o = Math.min(98, W / 2 - 46); big('EVERYBODY', W / 2 - o, 24, '7', true); big('GETS A HAT', W / 2 + o, 24, '8', true); }      // tela larga: um de cada lado da garra
     else { const tight = R.rail < top + 30; big('EVERYBODY', W / 2, tight ? 1 : top, '7'); big('GETS A HAT', W / 2, tight ? 12 : top + 13, '8'); }
     if (time % 1 < 0.7) center(usedTouch ? 'TOQUE PARA JOGAR' : 'ENTER PARA JOGAR', low, 'a');
     drawDemo(R, low);

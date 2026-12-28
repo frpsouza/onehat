@@ -34,7 +34,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:pi
 <script>
 'use strict';
 // ---------- Ajustes de jogo ----------
-const VERSION = 'V21';                                      // aparece na abertura; aumentar a cada publicação
+const VERSION = 'V22';                                      // aparece na abertura; aumentar a cada publicação
 const HAT_CHANCE = 0.42;                                   // chance de já vir de chapéu
 const timeLimit = s => Math.max(0.8, 4 * 0.96 ** s);       // segundos que o carrossel leva por personagem
 const TICKS = 4;                                           // tic-tacs por personagem
@@ -322,8 +322,8 @@ function team(x, y, sacks, seated, run, lift = 0) {       // trenó, carga, Noel
   g.fillStyle = PAL.a; for (let i = 30; i < 72; i += 2) g.fillRect(Math.round(x + i), at(i) - 11 + Math.round(Math.sin((i - 30) / 42 * Math.PI) * 2), 2, 1);       // rédeas
   S(DEER[fr], 38, 0); S(DEER[1 - fr], 60, 0);
 }
-function groundScene(t) {        // pátio da fábrica
-  const ox = Math.round(W / 2 - 65), gy = Math.round(H * .74), px = (a, b, k) => a + (b - a) * clamp(k, 0, 1);
+function yard(open = 1) {        // pátio da fábrica; open = quanto a porta está aberta
+  const ox = Math.round(W / 2 - 65), gy = Math.round(H * .74);
   nightSky(gy, ox + 96, Math.round(gy * .3), Math.round(Math.min(22, gy * .16)));
   hills(gy - 16, 5, 40, '#25366b', '#5a6ea8');
   for (const [x, h] of [[-34, 27], [48, 21], [66, 27], [116, 24], [140, 30], [165, 22]]) pine(ox + x, gy - 2, h);
@@ -335,6 +335,12 @@ function groundScene(t) {        // pátio da fábrica
   for (const x of [8, 34]) { g.fillStyle = PAL[4]; g.fillRect(bx + x, by + 14, 16, 16); g.fillStyle = PAL.a; g.fillRect(bx + x + 2, by + 16, 12, 12); g.fillStyle = PAL[4]; g.fillRect(bx + x + 7, by + 16, 2, 12); }
   g.fillStyle = PAL[4]; g.fillRect(bx + 64, gy - 30, 22, 30); g.fillStyle = PAL[9]; g.fillRect(bx + 66, gy - 28, 18, 28); g.fillStyle = PAL.a; g.fillRect(bx + 68, gy - 26, 14, 26);     // porta aberta
   for (let i = 0; i < 9; i++) { g.fillStyle = PAL['8bca'[(i + Math.floor(beat)) % 4]]; g.fillRect(bx + 4 + i * 10, by + 5 + (i % 2) * 2, 2, 2); }
+  if (open < 1) { const w = Math.round(14 * (1 - open)); g.fillStyle = PAL[3]; g.fillRect(bx + 68, gy - 26, w, 26); if (w > 6) { g.fillStyle = PAL[8]; g.fillRect(bx + 65 + (w >> 1), gy - 20, 7, 7); g.fillStyle = PAL[3]; g.fillRect(bx + 67 + (w >> 1), gy - 18, 3, 3); g.fillStyle = PAL.a; g.fillRect(bx + 66 + w, gy - 12, 1, 2); } }      // porta com guirlanda
+  return [ox, gy];
+}
+const px = (a, b, k) => a + (b - a) * clamp(k, 0, 1);
+function groundScene(t) {
+  const [ox, gy] = yard();
   // elfo dando tchau
   const wave_ = t > S_HOP && !calm.matches ? Math.round(Math.abs(Math.sin(time * 9)) * 2) : 0;
   g.drawImage(ELF, ox + 5, gy - 20 - wave_ + 4); if (t > S_HOP) { g.fillStyle = PAL[3]; g.fillRect(ox + 19, gy - 13 - wave_, 2, 5); g.fillStyle = PAL.f; g.fillRect(ox + 19 + (wave_ > 1 ? 1 : 0), gy - 15 - wave_, 2, 2); }
@@ -355,6 +361,59 @@ function groundScene(t) {        // pátio da fábrica
   }
   const cap = t < S_HOP ? 'CARREGANDO O TRENÓ' : t < S_OFF ? 'HO HO HO!' : 'BOA VIAGEM, NOEL!';
   center(cap, gy + 21, '2'); if (t < S_HOP) center(`${loaded}/8 SACOS`, gy + 31, '1');
+}
+// ---------- Tela de abertura: o Noel sai da fábrica e levanta voo ----------
+const I_DOOR = .5, I_HOP = 2, I_OFF = 3.2, I_UP = 4.9, I_END = 9, DEMO_LOOPS = 2;      // depois de duas demos, a abertura passa de novo
+let introT = 0, introEv = 0;
+function startIntro() { state = 'intro'; introT = time; introEv = 0; bits2 = []; pops = []; deco = []; }
+const INTRO_EVENTS = [
+  [I_HOP + .4, () => { for (let i = 0; i < 3; i++) tone(230, .22, 'sawtooth', .05, 150, i * .28); }],
+  [I_OFF, () => tone(200, 1.4, 'triangle', .06, 900)],
+  ...Array.from({length: 16}, (_, i) => [I_OFF + .3 + i * .25, () => tone(i % 2 ? 2637 : 3136, .08, 'triangle', .02)]),
+];
+function updateIntro() {
+  const t = time - introT;
+  while (introEv < INTRO_EVENTS.length && t >= INTRO_EVENTS[introEv][0]) INTRO_EVENTS[introEv++][1]();
+  if (t >= I_END) toTitle();
+}
+function sparkle(x, y, len, n) { for (let i = 0; i < n; i++) { const k = (time * 1.4 + i / n) % 1; g.fillStyle = PAL['a7c'[i % 3]]; g.fillRect(Math.round(x - k * len), Math.round(y + Math.sin(i * 3) * 5 + k * 8), k < .6 ? 2 : 1, k < .6 ? 2 : 1); } }
+function drawIntro() {
+  const t = time - introT, [ox, gy] = yard(clamp((t - I_DOOR) / .3, 0, 1)), x0 = ox + 36, base = gy + 5, still = calm.matches;
+  if (t > I_HOP - .3) {                                         // o elfo vem à porta dar tchau
+    const up = still ? 0 : Math.round(Math.abs(Math.sin(time * 9)) * 2);
+    g.drawImage(ELF, ox + 5, gy - 16 - up); g.fillStyle = PAL[3]; g.fillRect(ox + 19, gy - 13 - up, 2, 5); g.fillStyle = PAL.f; g.fillRect(ox + 19 + (up > 1 ? 1 : 0), gy - 15 - up, 2, 2);
+  }
+  const fly = clamp((t - I_OFF) / (I_UP - I_OFF), 0, 1), seated = t > I_HOP + .4;
+  if (fly < 1) {
+    const x = x0 + fly * fly * (W * .5 + 90), y = base - Math.pow(fly, 2.2) * gy * .8;
+    if (fly) sparkle(x, y - 4, 34, 12);
+    team(x, y, 8, seated, t > I_OFF - .5, Math.min(.4, fly * 1.2));
+  }
+  if (t > I_DOOR + .25 && !seated) {                            // sai pela porta, anda e pula no trenó
+    const k = clamp((t - I_DOOR - .25) / .5, 0, 1), walk = clamp((t - I_DOOR - .6) / .75, 0, 1), hop = clamp((t - I_HOP) / .4, 0, 1), z = .7 + .3 * k;
+    const x = px(px(ox + 8, ox + 24, walk), x0 + 19, hop), moving = walk < 1, y = px(gy, gy + 5, k) - (hop ? Math.sin(hop * Math.PI) * 26 + hop * 4 : 0) - (moving ? Math.abs(Math.sin(t * 20)) * 2 : 0);
+    const im = NICK[moving ? Math.floor(t * 9) % 2 : 0]; g.drawImage(im, Math.round(x), Math.round(y - 18 * z), Math.round(12 * z), Math.round(18 * z));
+  }
+  if (t > I_HOP + .45 && t < I_OFF + .2) {                      // balão
+    const w = textW('HO HO HO!') + 8, x = Math.round(Math.min(x0 + 14, W - w - 3)), y = gy - 40;
+    g.fillStyle = PAL[0]; g.fillRect(x - 1, y - 1, w + 2, 13); g.fillStyle = PAL[7]; g.fillRect(x, y, w, 11); for (let i = 0; i < 4; i++) g.fillRect(x + 12, y + 11 + i, 4 - i, 1); text('HO HO HO!', x + 4, y + 3, '8');
+  }
+  const pass = (t - I_UP - .1) / 3;                             // já no alto, cruza a lua
+  if (pass > 0 && pass < 1) {
+    const x = -50 + pass * (W + 60), y = gy * .3 + 8 - Math.sin(pass * Math.PI) * 6 + (still ? 0 : Math.sin(time * 4) * 1.5);
+    sparkle(x, y - 3, 26, 9);
+    g.save(); g.translate(Math.round(x), Math.round(y)); g.scale(.5, .5); team(0, 0, 8, true, true, .1); g.restore();
+  }
+  const drop = clamp((t - I_UP) / .45, 0, 1), ease = still ? 1 : 1 - Math.pow(1 - drop, 3) * Math.cos(drop * 9);      // título cai e balança
+  if (t > I_UP) {
+    const y = Math.round(px(-30, gy * .3 + Math.min(22, gy * .16) + 12, 1) * Math.min(1.08, ease) - 30 * (1 - Math.min(1, ease)));
+    for (const [str, dy, c] of [['EVERYBODY', 0, '7'], ['GETS A HAT', 13, '8']]) { const x = ox + 80 - textW(str, 2) / 2; text(str, x + 1, y + dy + 2, '0', 2); text(str, x, y + dy, c, 2); }
+  }
+  center(usedTouch ? 'TOQUE PARA JOGAR' : 'ENTER PARA JOGAR', gy + 22, time % 1 < .7 ? '2' : '6');
+  center(VERSION, H - 9, 'd');
+  drawSnow();
+  const dark = Math.max(1 - t / .5, (t - I_END + .3) / .3);
+  if (dark > 0) { g.fillStyle = `rgba(0,0,0,${Math.min(1, dark)})`; g.fillRect(-4, -4, W + 8, H + 8); }
 }
 function house(x, gy, n, lit) {
   x = Math.round(x); g.fillStyle = PAL['425'[((n % 3) + 3) % 3]]; g.fillRect(x + 3, gy - 17, 24, 17);
@@ -588,7 +647,7 @@ function act(kind) {       // 'next' | 'hat' | 'go'
   else if (state === 'wave') { if (tied && time - waveT > partyAt() + 1 && time - waveT < leaveAt()) waveT = time - leaveAt(); }      // tocar durante a festa adianta a próxima wave
   else if (state === 'sleigh') { const t = time - sleighT; if (t > 1 && t < S_EXIT) { sleighT = time - S_EXIT; sleighEv = SLEIGH_EVENTS.length - 2; } }      // tocar pula para o final da cena
   else if (naming()) return;
-  else if (state === 'title' || time - overAt > hold()) start();
+  else if (state === 'title' || state === 'intro' || time - overAt > hold()) start();
 }
 
 // ---------- Nome no top 5: três letras num teclado em pixels ----------
@@ -916,6 +975,7 @@ function draw() {
   g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false;
   if (shake > 0) g.translate(Math.round((Math.random() - .5) * 6), Math.round((Math.random() - .5) * 6));
   if (state === 'sleigh') return drawSleigh();
+  if (state === 'intro') return drawIntro();
   backdrop();
   const R = ring();
   if (bossT() >= 0) { drawClaw(R); drawBoss(R); }
@@ -994,7 +1054,9 @@ function update(dt) {
   }
   if (naming()) { if (!nameT) { nameT = time; live.textContent = 'Você entrou no top 5! Digite três letras para o seu nome.'; } else if (time - nameT > NAME_IDLE) confirmName(); }
   else if (state === 'over' && time - overAt > hold() + BACK) toTitle();
+  if (state === 'title' && demoN >= DEMO.length * DEMO_LOOPS) startIntro();
   if (state === 'title') updateDemo(dt);
+  else if (state === 'intro') updateIntro();
   else if (state === 'wave') updateWave(dt);
   else if (state === 'sleigh') updateSleigh();
   else {
@@ -1014,7 +1076,7 @@ function update(dt) {
     pos += (goal - pos) * (1 - Math.exp(-dt * 20));
     }
   }
-  const cx = state === 'wave' || state === 'sleigh' ? W / 2 : clamp(lineX(index - pos), 24, W - 24);
+  const cx = state === 'wave' || state === 'sleigh' || state === 'intro' ? W / 2 : clamp(lineX(index - pos), 24, W - 24);
   clawX += (cx - clawX) * (1 - Math.exp(-dt * 18));
   for (const [i, p] of folk) p.big = (p.big || 0) + ((i === index) - (p.big || 0)) * (1 - Math.exp(-dt * 16));
   for (const b of bits2) { b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 220 * dt; b.life -= dt; }
@@ -1023,7 +1085,7 @@ function update(dt) {
   pops = pops.filter(p => p.life > 0);
 }
 fill();
-if (preview) { wave = SLEIGH_EVERY; startSleigh(); }
+if (preview) { wave = SLEIGH_EVERY; startSleigh(); } else startIntro();
 let prev = performance.now();
 requestAnimationFrame(function loop(now) {
   update(clamp((now - prev) / 1000, 0, 0.05)); prev = now; draw();

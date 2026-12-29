@@ -34,7 +34,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:pi
 <script>
 'use strict';
 // ---------- Ajustes de jogo ----------
-const VERSION = 'V23';                                      // aparece na abertura; aumentar a cada publicação
+const VERSION = 'V24';                                      // aparece na abertura; aumentar a cada publicação
 const HAT_CHANCE = 0.42;                                   // chance de já vir de chapéu
 const timeLimit = s => Math.max(0.8, 4 * 0.96 ** s);       // segundos que o carrossel leva por personagem
 const TICKS = 4;                                           // tic-tacs por personagem
@@ -219,7 +219,7 @@ function start() {
 }
 const boss = () => state === 'over' && person(index).extra > 0;      // chapéu sobre chapéu: o Papai Noel aparece
 const hold = () => boss() ? 4.2 : 2.8;      // pausa no fim do jogo: só depois aparecem o placar e o convite para jogar de novo
-const BACK = 8;                             // segundos de placar antes de voltar sozinho para a abertura
+const BACK = 8;                             // segundos de placar antes de voltar sozinho para a abertura (e dela para a demo)
 function toTitle() { state = 'title'; waveStart = -Infinity; waveEnd = Infinity; deco = []; folk = new Map(); recent = []; runHat = null; runLen = 0; bits2 = []; pops = []; clock = 0; lastStep = -1; beat = 0; bpm = 150; demoN = index = 0; demoAt = time; demoDid = false; pos = -1; fill(); }
 function lose(why) {
   state = 'over'; reason = why; overAt = time; overPos = pos; landedBoss = false; shake = calm.matches ? 0 : 0.4;
@@ -363,7 +363,7 @@ function groundScene(t) {
   center(cap, gy + 21, '2'); if (t < S_HOP) center(`${loaded}/8 SACOS`, gy + 31, '1');
 }
 // ---------- Tela de abertura: o Noel sai da fábrica e levanta voo ----------
-const I_DOOR = .5, I_HOP = 2, I_OFF = 3.2, I_UP = 4.9, I_END = 9, DEMO_LOOPS = 1;      // ao fim de cada demo, a abertura passa de novo
+const I_DOOR = .5, I_HOP = 2, I_OFF = 3.2, I_UP = 4.9, I_END = 9;      // passa ao carregar, ao fim de cada demo e depois do placar
 let introT = 0, introEv = 0;
 function startIntro() { state = 'intro'; introT = time; introEv = 0; bits2 = []; pops = []; deco = []; }
 const INTRO_EVENTS = [
@@ -470,13 +470,18 @@ const DEMO = [
   {hat: true, at: 1.5, go: 1.5, end: 2.5, dir: 1, pts: PT_SWIPE, part: 'ALAVANCA', say: ['COM CHAPÉU: AVANCE A ESTEIRA', 'DESLIZE PARA O LADO', 'SETA PARA O LADO']},
   {hat: true, at: 1.6, go: 1.6, end: 2.4, auto: true, pts: PT_AUTO, say: ['COM CHAPÉU, SEM FAZER NADA', 'SAI SOZINHO E VALE MENOS']},
   {hat: false, at: .4, go: 1.4, end: 1.5, dir: -1, fast: true, pts: PT_HAT, plus: FAST[0][1], part: 'BOTÃO', say: ['FOI RÁPIDO?', `BÔNUS DE ATÉ +${FAST[0][1]}`]},
-  {hat: true, at: 1, go: 3.3, end: 3.3, dir: 1, bad: true, part: 'BOTÃO', say: ['CHAPÉU SOBRE CHAPÉU', 'O NOEL FICA BRAVO: FIM DE JOGO!']},
-  {hat: false, at: 1.4, go: 2.7, end: 2.7, bad: true, miss: true, say: ['PASSOU SEM CHAPÉU', 'FIM DE JOGO!']},
 ];
+// cada demo termina com um dos erros, alternando: chapéu sobre chapéu numa, passar sem chapéu na outra
+const MISTAKES = [
+  {hat: true, at: 1.2, go: 4.7, end: 4.7, dir: 1, bad: true, part: 'BOTÃO', say: ['CHAPÉU SOBRE CHAPÉU', 'O NOEL FICA BRAVO: FIM DE JOGO!']},
+  {hat: false, at: 1.5, go: 4.6, end: 4.6, bad: true, miss: true, say: ['PASSOU SEM CHAPÉU', 'ELE SAI CHORANDO: FIM DE JOGO!']},
+];
+const DEMO_LEN = DEMO.length + 1;
+let demoSet = 0;
 let demoN = 0, demoAt = 0, demoDid = false;
-const demoStep = n => DEMO[(n % DEMO.length + DEMO.length) % DEMO.length];
+const demoStep = n => DEMO[(n % DEMO_LEN + DEMO_LEN) % DEMO_LEN] || MISTAKES[demoSet];
 // há quanto tempo o Noel bravo está em cena (-1 = não está); na demo ele vem mais depressa e se abaixa no fim
-const bossT = () => { if (boss()) return time - overAt; const d = demoStep(demoN), t = time - demoAt; return state === 'title' && d.bad && !d.miss && t >= d.at ? (t - d.at) * 1.6 : -1; };
+const bossT = () => { if (boss()) return time - overAt; const d = demoStep(demoN), t = time - demoAt; return state === 'title' && d.bad && !d.miss && t >= d.at ? (t - d.at) * 1.25 : -1; };
 const bossSink = () => state === 'title' ? clamp((time - demoAt - demoStep(demoN).end + .25) / .25, 0, 1) : 0;
 function updateDemo(dt) {
   if (time - demoAt >= demoStep(demoN).end) { demoAt += demoStep(demoN).end; demoN++; demoDid = false; }
@@ -490,7 +495,7 @@ function updateDemo(dt) {
     else { elfK = 'hat'; clawT = time; p.fx = clawX; p.hat = true; p.put = time; p.landed = false; p.ok = time + .2; }
   }
   index = demoN + (t >= d.go ? 1 : 0);
-  const goal = d.miss || d.auto && t < d.go ? demoN - .4 + t * .5 : index - (index > demoN ? .4 : .4 - Math.min(t, 1.6) * .2);
+  const goal = d.miss ? demoN - .4 + Math.min(t, d.at) * .5 + Math.max(0, t - d.at) * .34 : d.auto && t < d.go ? demoN - .4 + t * .5 : index - (index > demoN ? .4 : .4 - Math.min(t, 1.6) * .2);
   pos = Math.max(pos, pos + (goal - pos) * (1 - Math.exp(-dt * 14)));
   fill();
 }
@@ -1053,8 +1058,8 @@ function update(dt) {
     if (st !== lastStep) { lastStep = st; musicStep(st); }
   }
   if (naming()) { if (!nameT) { nameT = time; live.textContent = 'Você entrou no top 5! Digite três letras para o seu nome.'; } else if (time - nameT > NAME_IDLE) confirmName(); }
-  else if (state === 'over' && time - overAt > hold() + BACK) toTitle();
-  if (state === 'title' && demoN >= DEMO.length * DEMO_LOOPS) startIntro();
+  else if (state === 'over' && time - overAt > hold() + BACK) startIntro();
+  if (state === 'title' && demoN >= DEMO_LEN) { demoSet = 1 - demoSet; startIntro(); }
   if (state === 'title') updateDemo(dt);
   else if (state === 'intro') updateIntro();
   else if (state === 'wave') updateWave(dt);

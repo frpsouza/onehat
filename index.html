@@ -34,7 +34,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:pi
 <script>
 'use strict';
 // ---------- Ajustes de jogo ----------
-const VERSION = 'V22';                                      // aparece na abertura; aumentar a cada publicação
+const VERSION = 'V23';                                      // aparece na abertura; aumentar a cada publicação
 const HAT_CHANCE = 0.42;                                   // chance de já vir de chapéu
 const timeLimit = s => Math.max(0.8, 4 * 0.96 ** s);       // segundos que o carrossel leva por personagem
 const TICKS = 4;                                           // tic-tacs por personagem
@@ -363,7 +363,7 @@ function groundScene(t) {
   center(cap, gy + 21, '2'); if (t < S_HOP) center(`${loaded}/8 SACOS`, gy + 31, '1');
 }
 // ---------- Tela de abertura: o Noel sai da fábrica e levanta voo ----------
-const I_DOOR = .5, I_HOP = 2, I_OFF = 3.2, I_UP = 4.9, I_END = 9, DEMO_LOOPS = 2;      // depois de duas demos, a abertura passa de novo
+const I_DOOR = .5, I_HOP = 2, I_OFF = 3.2, I_UP = 4.9, I_END = 9, DEMO_LOOPS = 1;      // ao fim de cada demo, a abertura passa de novo
 let introT = 0, introEv = 0;
 function startIntro() { state = 'intro'; introT = time; introEv = 0; bits2 = []; pops = []; deco = []; }
 const INTRO_EVENTS = [

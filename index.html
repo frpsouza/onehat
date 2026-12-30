@@ -34,7 +34,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:pi
 <script>
 'use strict';
 // ---------- Ajustes de jogo ----------
-const VERSION = 'V26';                                      // aparece na abertura; aumentar a cada publicação
+const VERSION = 'V27';                                      // aparece na abertura; aumentar a cada publicação
 const HAT_CHANCE = 0.42;                                   // chance de já vir de chapéu
 const timeLimit = s => Math.max(0.8, 4 * 0.96 ** s);       // segundos que o carrossel leva por personagem
 const TICKS = 4;                                           // tic-tacs por personagem
@@ -1169,6 +1169,8 @@ function board(R) {        // quadro com os 5 melhores
 }
 
 // ---------- Laço principal ----------
+// a garra fica sobre o boneco da vez; se ele passou sem chapéu, ela já vai para o próximo, à direita
+const clawOver = () => { const p = folk.get(index); return p && (state === 'over' && !p.hat || p.cry) ? index + 1 : index; };
 function update(dt) {
   time += dt; shake = Math.max(0, shake - dt);
   if (state !== 'over') {
@@ -1202,7 +1204,7 @@ function update(dt) {
     pos += (goal - pos) * (1 - Math.exp(-dt * 20));
     }
   }
-  const cx = state === 'wave' || state === 'sleigh' || state === 'intro' ? W / 2 : clamp(lineX(index - pos), 24, W - 24);
+  const cx = state === 'wave' || state === 'sleigh' || state === 'intro' ? W / 2 : clamp(lineX(clawOver() - pos), 24, W - 24);
   clawX += (cx - clawX) * (1 - Math.exp(-dt * 18));
   for (const [i, p] of folk) p.big = (p.big || 0) + ((i === index) - (p.big || 0)) * (1 - Math.exp(-dt * 16));
   for (const b of bits2) { b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 220 * dt; b.life -= dt; }

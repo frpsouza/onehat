@@ -24,7 +24,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:pi
 #snd svg{display:block;width:24px;height:24px;margin:auto;fill:#fff1e8}
 #snd[aria-pressed=false] .on{display:none}
 #snd:focus-visible{outline:3px solid #ffec27;outline-offset:-6px}
-#mode{position:fixed;left:0;bottom:0;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#mode{position:fixed;left:0;bottom:0;pointer-events:none;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
 #mode[hidden]{display:none}
 #mode:focus-visible{outline:3px solid #ffec27;outline-offset:-3px}
 canvas.vec{image-rendering:auto}
@@ -39,7 +39,7 @@ canvas.vec{image-rendering:auto}
 <script>
 'use strict';
 // ---------- Ajustes de jogo ----------
-const VERSION = 'V34';                                      // aparece na abertura; aumentar a cada publicação
+const VERSION = 'V35';                                      // aparece na abertura; aumentar a cada publicação
 const HAT_CHANCE = 0.42;                                   // chance de já vir de chapéu
 const timeLimit = s => Math.max(0.8, 4 * 0.96 ** s);       // segundos que o carrossel leva por personagem
 const TICKS = 4;                                           // tic-tacs por personagem
@@ -920,7 +920,8 @@ cv.addEventListener('pointermove', e => {
 cv.addEventListener('pointerup', e => {
   if (!grab || e.pointerId !== grab.id) return;
   const tap = !grab.done; grab = null;
-  wake(); if (tap) act('go');
+  wake(); if (tap && onSwitch(e)) return modeBtn.click();      // toque parado na chave troca o modo; swipe que começa nela vale como jogada
+  if (tap) act('go');
 });
 cv.addEventListener('pointercancel', e => { if (grab && e.pointerId === grab.id) grab = null; });
 const snd = document.getElementById('snd');
@@ -1103,14 +1104,29 @@ function setMode(v) {
   try { localStorage.setItem('hat-mode', v ? 'vec' : 'pix'); } catch {}
   resize(); fill();
 }
-modeBtn.addEventListener('click', () => { wake(); setMode(!vec); tone(vec ? 990 : 660, .08, 'square', .05); });
-const canSwitch = () => state === 'title' || state === 'intro';
-function drawSwitch() {    // chave no canto de baixo; o botão invisível por cima dela recebe o toque
-  const y = H - 12, x = 3;
-  g.fillStyle = PAL[7]; g.fillRect(x - 1, y - 1, 38, 11); g.fillStyle = PAL[0]; g.fillRect(x, y, 36, 9);
-  g.fillStyle = PAL[vec ? 'c' : 'b']; g.fillRect(x + (vec ? 18 : 0), y, 18, 9);
-  text('PIX', x + 4, y + 2, vec ? '5' : '0'); text('VEC', x + 22, y + 2, vec ? '0' : '5');
-  if (vec) { const m = `ARTE ${vecOk}/${VEC_ART.length}`; text(m, W - textW(m) - 3, y + 2, 'd'); }
+modeBtn.addEventListener('click', () => { wake(); modeT = time; setMode(!vec); tone(vec ? 990 : 660, .08, 'square', .05); });
+let modeT = -9;
+const canSwitch = () => !naming();                        // só some enquanto se digita o nome
+const onSwitch = e => { const b = modeBtn.getBoundingClientRect(); return canSwitch() && e.clientX <= b.right && e.clientY >= b.top; };
+// letras da chave no modo VEC, em traços, numa caixa de 3 x 4
+const GLYPH = {P: [[0, 4, 0, 0, 1.7, 0, 2.6, .5, 2.6, 1.4, 1.7, 2.1, 0, 2.1]], I: [[.6, 0, .6, 4]], X: [[0, 0, 2.7, 4], [2.7, 0, 0, 4]], V: [[0, 0, 1.4, 4, 2.8, 0]], E: [[2.4, 0, 0, 0, 0, 4, 2.4, 4], [0, 2, 2, 2]], C: [[2.7, .5, 2, 0, .9, 0, 0, 1, 0, 3, .9, 4, 2, 4, 2.7, 3.5]]};
+function word(s, cx, y, c) {
+  const w = {I: 1.2}, adv = ch => (w[ch] || 2.7) + 1.5; let x = cx - ([...s].reduce((a, ch) => a + adv(ch), 0) - 1.5) / 2;
+  for (const ch of s) { for (const l of GLYPH[ch]) { g.beginPath(); for (let i = 0; i < l.length; i += 2) g.lineTo(x + l[i], y + l[i + 1]); paintOn(g, null, c, 1.15); } x += adv(ch); }
+}
+function drawSwitch() {    // chave no canto de baixo
+  g.setTransform(S, 0, 0, S, 0, 0);
+  const y = H - 11, x = 3;
+  if (vec) {               // vexel: cápsula facetada em cores chapadas, sem contorno
+    const f = calm.matches ? 1 : clamp((time - modeT) / .16, 0, 1), kx = x + 18 * f * (2 - f);
+    rr(g, x, y + .9, 36, 9, 4.5, 'rgba(0,0,0,.35)'); rr(g, x, y, 36, 9, 4.5, '#3b4f8c'); g.save(); rr(g, x, y, 36, 9, 4.5); g.clip(); poly(g, [[x, y + 9], [x, y + 5.6], [x + 12, y + 4.4], [x + 36, y + 6], [x + 36, y + 9]], '#2d3d72'); g.restore();
+    rr(g, kx + .7, y + .7, 16.6, 7.6, 3.8, 'c'); g.save(); rr(g, kx + .7, y + .7, 16.6, 7.6, 3.8); g.clip(); poly(g, [[kx, y + 9], [kx, y + 6.4], [kx + 7, y + 5.2], [kx + 18, y + 6.6], [kx + 18, y + 9]], '#1a86d6'); poly(g, [[kx, y], [kx + 10, y], [kx + 6, y + 2.2], [kx, y + 3]], '#7fd0ff'); g.restore();
+    word('PIX', x + 9.4, y + 2.5, '#a9b7e6'); word('VEC', x + 26.8, y + 2.5, '7');
+  } else {
+    g.fillStyle = PAL[7]; g.fillRect(x - 1, y - 1, 38, 11); g.fillStyle = PAL[0]; g.fillRect(x, y, 36, 9);
+    g.fillStyle = PAL.b; g.fillRect(x, y, 18, 9); text('PIX', x + 4, y + 2, '0'); text('VEC', x + 22, y + 2, '5');
+  }
+  if (vec && vecOk < VEC_ART.length && (state === 'title' || state === 'intro')) { const m = `ARTE ${vecOk}/${VEC_ART.length}`; text(m, W - textW(m) - 3, y + 2, 'd'); }      // só enquanto faltar desenho
 }
 
 // ---------- Desenho ----------
@@ -1428,7 +1444,7 @@ function draw() {
     text(p.s, x + p.bolts * 6 + 4, y + 3, p.bolts === 3 ? 'a' : '7');
   }
   if (state !== 'over') {
-    const n = `${done}/${waveSize(wave)}`, w = `WAVE ${wave}`, y = Math.min(H - 8, low + 37), x = W / 2 - (textW(w) + 7 + textW(n)) / 2;
+    const n = `${done}/${waveSize(wave)}`, w = `WAVE ${wave}`, y = Math.min(H - 8, low + 37), x = Math.max(45, W / 2 - (textW(w) + 7 + textW(n)) / 2);      // à direita da chave
     text(w, x, y, 'e'); text(n, x + textW(w) + 7, y, 'a');
   }
   if (state === 'wave') { if (bonusOn()) drawBonus(low); else karaoke(low + 11); drawParty(R); }
@@ -1448,10 +1464,11 @@ function draw() {
     }
   } else {
     if (time - overAt > hold()) board(R);      // antes disso dá para ver o erro (ou o choro)
-    shadow(reason, low, '8', 1);
-    center(rank === 0 ? 'NOVO RECORDE!' : rank > 0 ? 'ENTROU NO TOP 5!' : 'VOCÊ FEZ ' + points + ' NA WAVE ' + wave, low + 13, rank >= 0 ? 'a' : '6');
-    if (times.length) center(`MELHOR ${secs(Math.min(...times))}  MÉDIA ${secs(times.reduce((a, b) => a + b, 0) / times.length)}`, Math.min(H - 8, low + 38), 'c');
-    if (time - overAt > hold() && !naming() && time % 1 < .7) center(usedTouch ? 'TOQUE PARA TENTAR DE NOVO' : 'ENTER: JOGAR DE NOVO', low + 26, '7');
+    const tight = H - low < 56, row = i => low + (tight ? [-3, 6, 24, 15] : [0, 13, 26, 38])[i];      // em tela baixa, as linhas sobem para não encostar na chave
+    shadow(reason, row(0), '8', 1);
+    center(rank === 0 ? 'NOVO RECORDE!' : rank > 0 ? 'ENTROU NO TOP 5!' : 'VOCÊ FEZ ' + points + ' NA WAVE ' + wave, row(1), rank >= 0 ? 'a' : '6');
+    if (times.length) center(`MELHOR ${secs(Math.min(...times))}  MÉDIA ${secs(times.reduce((a, b) => a + b, 0) / times.length)}`, Math.min(H - 8, row(3)), 'c');
+    if (time - overAt > hold() && !naming() && time % 1 < .7) center(usedTouch ? 'TOQUE PARA TENTAR DE NOVO' : 'ENTER: JOGAR DE NOVO', row(2), '7');
     if (naming()) drawNaming();
   }
 }

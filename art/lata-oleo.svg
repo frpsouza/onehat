@@ -1,5 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="130" height="240" viewBox="0 0 130 240">
-<g stroke="#1d2b53" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round">
-<rect fill="#c2c3c7" x="52" y="16" width="29" height="30" rx="6"/><path fill="#ff004d" d="M31 8H77Q89 8 89 21Q89 34 77 34H65V22H31Z"/><path fill="#fff1e8" d="M3 12H48V22H3Z"/><rect fill="#c2c3c7" x="42" y="30" width="57" height="28" rx="9"/><path fill="#5f574f" stroke="none" d="M78 32H96V56H78Z"/><rect fill="#008751" x="12" y="48" width="115.6" height="189.6" rx="18"/><path fill="#5f574f" stroke="none" d="M104 51H109Q125 51 125 67V219Q125 235 110 235H91Q104 219 104 199Z"/><rect fill="#ffa300" x="16" y="62" width="107" height="159" rx="12"/><path fill="#ab5236" stroke="none" d="M104 65H120V207Q120 217 111 218H100Z"/><rect fill="#fff1e8" x="20" y="78" width="99" height="127" rx="10"/><path fill="#c2c3c7" stroke="none" d="M104 81H116V194Q116 202 108 202H103Z"/><path fill="none" stroke="#ff004d" d="M29 99L34 130L42 113L50 130L56 99M65 99V130H76Q86 130 86 122Q86 115 76 115H65M65 99H76Q85 99 85 107Q85 115 76 115" stroke-width="5.6"/><path fill="none" stroke="#1d2b53" d="M31 146V167H49M45 146V187M60 151Q60 145 69 145H81Q90 145 90 154V178Q90 187 81 187H69Q60 187 60 178Z" stroke-width="6"/><path fill="none" stroke="#ffec27" d="M31 69H100M31 214H101" stroke-width="4"/>
-</g>
+  <g stroke="none" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect fill="#c2c3c7" x="52" y="16" width="29" height="30" rx="6" stroke="#c2c3c7" />
+    <path fill="#ff004d" d="M31 8H77Q89 8 89 21Q89 34 77 34H65V22H31Z" stroke="#ff004d" />
+    <path fill="#fff1e8" d="M3 12H48V22H3Z" stroke="#fff1e8" />
+    <rect fill="#c2c3c7" x="42" y="30" width="57" height="28" rx="9" stroke="#c2c3c7" />
+    <path fill="#5f574f" stroke="none" d="M78 32H96V56H78Z" />
+    <rect fill="#008751" x="12" y="48" width="115.6" height="189.6" rx="18" stroke="#008751" />
+    <path fill="#5f574f" stroke="none" d="M104 51H109Q125 51 125 67V219Q125 235 110 235H91Q104 219 104 199Z" />
+    <rect fill="#ffa300" x="16" y="62" width="107" height="159" rx="12" stroke="#ffa300" />
+    <path fill="#ab5236" stroke="none" d="M104 65H120V207Q120 217 111 218H100Z" />
+    <rect fill="#fff1e8" x="20" y="78" width="99" height="127" rx="10" stroke="#fff1e8" />
+    <path fill="#c2c3c7" stroke="none" d="M104 81H116V194Q116 202 108 202H103Z" />
+    <path fill="none" stroke="#ff004d" d="M29 99L34 130L42 113L50 130L56 99M65 99V130H76Q86 130 86 122Q86 115 76 115H65M65 99H76Q85 99 85 107Q85 115 76 115" stroke-width="5.6" />
+    <path fill="none" stroke="#1d2b53" d="M31 146V167H49M45 146V187M60 151Q60 145 69 145H81Q90 145 90 154V178Q90 187 81 187H69Q60 187 60 178Z" stroke-width="6" />
+    <path fill="none" stroke="#ffec27" d="M31 69H100M31 214H101" stroke-width="4" />
+  </g>
 </svg>

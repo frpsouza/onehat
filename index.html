@@ -39,7 +39,7 @@ canvas.vec{image-rendering:auto}
 <script>
 'use strict';
 // ---------- Ajustes de jogo ----------
-const VERSION = 'V32';                                      // aparece na abertura; aumentar a cada publicação
+const VERSION = 'V33';                                      // aparece na abertura; aumentar a cada publicação
 const HAT_CHANCE = 0.42;                                   // chance de já vir de chapéu
 const timeLimit = s => Math.max(0.8, 4 * 0.96 ** s);       // segundos que o carrossel leva por personagem
 const TICKS = 4;                                           // tic-tacs por personagem
@@ -329,20 +329,23 @@ function updateSleigh() {
   if (t > S_OFF && t < S_BAN && t - S_OFF > bell * .2) { tone(bell % 2 ? 2637 : 3136, .08, 'triangle', .02); bell++; }      // guizos
   if (t >= S_END) preview && !points ? toTitle() : nextWave();
 }
-function disk(c, cx, cy, q) { g.fillStyle = c; for (let y = -q; y <= q; y++) { const w = Math.floor(Math.sqrt(q * q - y * y)); g.fillRect(Math.round(cx) - w, Math.round(cy) + y, w * 2 + 1, 1); } }
+function disk(c, cx, cy, q) { if (vec) return cc(g, cx, cy, q + .4, c); g.fillStyle = c; for (let y = -q; y <= q; y++) { const w = Math.floor(Math.sqrt(q * q - y * y)); g.fillRect(Math.round(cx) - w, Math.round(cy) + y, w * 2 + 1, 1); } }
 function nightSky(gy, mx, my, mr) {
+  if (vec) return vSky(gy, mx, my, mr);
   ['#080d22', '#0d1531', '#131e44', '#1d2b53'].forEach((c, i) => { g.fillStyle = c; g.fillRect(-4, Math.floor(gy * i / 4) - (i ? 0 : 4), W + 8, Math.ceil(gy / 4) + 6); });
   for (const o of stars) { if (!calm.matches && Math.sin(time * 3 + o.p) > .75) continue; g.fillStyle = PAL[o.p > 4 ? 'a' : o.p > 2 ? '7' : 'd']; g.fillRect(Math.round(o.x * W), Math.round(o.y * H), 1, 1); }
   disk('#24366b', mx, my, mr + 5); disk(PAL.a, mx, my, mr); disk('#fff6a8', mx - 1, my - 1, mr - 3);
   for (const [x, y, q] of [[-.4, -.3, .2], [.3, .1, .26], [-.15, .5, .16], [.45, -.5, .1]]) disk('#f3dc4a', mx + x * mr, my + y * mr, Math.max(1, Math.round(q * mr)));
 }
 function hills(y, amp, scroll, c, cap) {
+  if (vec) return vHills(y, amp, scroll, c, cap);
   for (let x = -4; x < W + 4; x++) { const h = Math.round(Math.sin((x + scroll) * .043) * amp + Math.sin((x + scroll) * .019 + 2) * amp * 1.3); g.fillStyle = c; g.fillRect(x, y - h, 1, H); if (cap) { g.fillStyle = cap; g.fillRect(x, y - h, 1, 2); } }
 }
-function pine(x, y, h) { for (let i = 0; i < h; i++) { const w = 1 + Math.floor((i % (h / 3 | 0)) * .8 + i * .28); g.fillStyle = PAL[i % (h / 3 | 0) < 2 ? '7' : '3']; g.fillRect(Math.round(x) - w, y - h + i, w * 2 + 1, 1); } g.fillStyle = PAL[4]; g.fillRect(Math.round(x) - 1, y, 3, 3); }
+function pine(x, y, h) { if (vec) return vPine(g, x, y, h); for (let i = 0; i < h; i++) { const w = 1 + Math.floor((i % (h / 3 | 0)) * .8 + i * .28); g.fillStyle = PAL[i % (h / 3 | 0) < 2 ? '7' : '3']; g.fillRect(Math.round(x) - w, y - h + i, w * 2 + 1, 1); } g.fillStyle = PAL[4]; g.fillRect(Math.round(x) - 1, y, 3, 3); }
 function drawSnow() {
   for (const f of snowfall) {
     const x = ((f.x * W + Math.sin(time + f.x * 9) * 4 - time * (6 + f.z * 6)) % W + W) % W, y = (f.y * H + time * f.v) % H;
+    if (vec) { cc(g, x, y, .5 + f.z * .4, f.z ? '7' : '6'); continue; }
     g.fillStyle = PAL[f.z ? '7' : '6']; g.fillRect(Math.round(x), Math.round(y), f.z === 2 ? 2 : 1, f.z === 2 ? 2 : 1);
   }
 }
@@ -351,7 +354,8 @@ function team(x, y, sacks, seated, run, lift = 0) {       // trenó, carga, Noel
   for (let i = 0; i < sacks; i++) S(MINI, 1 + PILE[i][0], -6 - PILE[i][1]);
   if (seated) S(NICK[0], 19, -4);
   S(SLEIGH, 0, 0);
-  g.fillStyle = PAL.a; for (let i = 30; i < 72; i += 2) g.fillRect(Math.round(x + i), at(i) - 11 + Math.round(Math.sin((i - 30) / 42 * Math.PI) * 2), 2, 1);       // rédeas
+  if (vec) { const c = [x + 29, at(29) - 11, x + 40, at(40) - 6, x + 52, at(52) - 9]; curve(g, c, 'a', .8); curve(g, [x + 52, at(52) - 9, x + 62, at(62) - 7, x + 74, at(74) - 9], 'a', .8); }
+  else { g.fillStyle = PAL.a; for (let i = 30; i < 72; i += 2) g.fillRect(Math.round(x + i), at(i) - 11 + Math.round(Math.sin((i - 30) / 42 * Math.PI) * 2), 2, 1); }      // rédeas
   S(DEER[fr], 38, 0); S(DEER[1 - fr], 60, 0);
 }
 function yard(open = 1) {        // pátio da fábrica; open = quanto a porta está aberta
@@ -359,6 +363,7 @@ function yard(open = 1) {        // pátio da fábrica; open = quanto a porta es
   nightSky(gy, ox + 96, Math.round(gy * .3), Math.round(Math.min(22, gy * .16)));
   hills(gy - 16, 5, 40, '#25366b', '#5a6ea8');
   for (const [x, h] of [[-34, 27], [48, 21], [66, 27], [116, 24], [140, 30], [165, 22]]) pine(ox + x, gy - 2, h);
+  if (vec) { vGround(gy); vFactory(ox - 62, gy - 58, gy, open); return [ox, gy]; }
   g.fillStyle = PAL[7]; g.fillRect(-4, gy, W + 8, H); g.fillStyle = '#c9d6f2'; g.fillRect(-4, gy + 9, W + 8, H); g.fillStyle = PAL[7]; for (let x = -4; x < W + 4; x += 9) g.fillRect(x, gy + 9, 5, 2);
   const bx = ox - 62, by = gy - 58;                             // fábrica
   g.fillStyle = PAL[2]; g.fillRect(bx, by, 88, 58); g.fillStyle = '#93305f'; for (let y = 0; y < 58; y += 6) for (let x = (y / 6 & 1) * 5; x < 88; x += 10) g.fillRect(bx + x, by + y, Math.min(8, 88 - x), 4);
@@ -375,11 +380,11 @@ function groundScene(t) {
   const [ox, gy] = yard();
   // elfo dando tchau
   const wave_ = t > S_HOP && !calm.matches ? Math.round(Math.abs(Math.sin(time * 9)) * 2) : 0;
-  g.drawImage(ELF, ox + 5, gy - 20 - wave_ + 4); if (t > S_HOP) { g.fillStyle = PAL[3]; g.fillRect(ox + 19, gy - 13 - wave_, 2, 5); g.fillStyle = PAL.f; g.fillRect(ox + 19 + (wave_ > 1 ? 1 : 0), gy - 15 - wave_, 2, 2); }
+  g.drawImage(ELF, ox + 5, gy - 20 - wave_ + 4); if (vec && t > S_HOP) { limb('3', ox + 17, gy - 6 - wave_, ox + 20, gy - 11 - wave_, 1.7); limb('f', ox + 20.6, gy - 12.6 - wave_, ox + 20.6, gy - 12.6 - wave_, 1.6); } else if (t > S_HOP) { g.fillStyle = PAL[3]; g.fillRect(ox + 19, gy - 13 - wave_, 2, 5); g.fillStyle = PAL.f; g.fillRect(ox + 19 + (wave_ > 1 ? 1 : 0), gy - 15 - wave_, 2, 2); }
   const fly = clamp((t - S_OFF) / (S_FLY - S_OFF), 0, 1), dx = fly * fly * (W * .5 + 90), dy = Math.pow(fly, 2.4) * gy * .75, x0 = ox + 36, base = gy + 5;
   const loaded = clamp(Math.floor((t - S0 - .55) / TRIP) + 1, 0, 4) * 2;
   team(x0 + dx, base - dy, t < S0 ? 0 : loaded, t > S_HOP + .4, t > S_OFF - .5, Math.min(.35, fly * 1.1));
-  if (fly > 0) for (let i = 0; i < 12; i++) { const k = (time * 1.6 + i / 12) % 1; g.fillStyle = PAL['a7c'[i % 3]]; g.fillRect(Math.round(x0 + dx - k * 34), Math.round(base - dy - 4 + Math.sin(i * 3) * 6 + k * 8), 2, 2); }
+  if (fly > 0) for (let i = 0; i < 12; i++) { const k = (time * 1.6 + i / 12) % 1; if (vec) { cc(g, x0 + dx - k * 34, base - dy - 4 + Math.sin(i * 3) * 6 + k * 8, 1.1 - k * .5, 'a7c'[i % 3]); continue; } g.fillStyle = PAL['a7c'[i % 3]]; g.fillRect(Math.round(x0 + dx - k * 34), Math.round(base - dy - 4 + Math.sin(i * 3) * 6 + k * 8), 2, 2); }
   if (t < S_HOP + .4) {                                         // Noel vai e volta, dois sacos por vez
     const u = clamp((t - S0) / TRIP, 0, 3.999), n = Math.floor(u), f = (u - n) * TRIP, A = ox + 14, B = ox + 30;
     let x = t < S0 ? A : f < .5 ? px(A, B, f / .5) : f < .62 ? B : px(B, A, (f - .62) / .33), y = gy + 5;
@@ -408,12 +413,12 @@ function updateIntro() {
   while (introEv < INTRO_EVENTS.length && t >= INTRO_EVENTS[introEv][0]) INTRO_EVENTS[introEv++][1]();
   if (t >= I_END) toTitle();
 }
-function sparkle(x, y, len, n) { for (let i = 0; i < n; i++) { const k = (time * 1.4 + i / n) % 1; g.fillStyle = PAL['a7c'[i % 3]]; g.fillRect(Math.round(x - k * len), Math.round(y + Math.sin(i * 3) * 5 + k * 8), k < .6 ? 2 : 1, k < .6 ? 2 : 1); } }
+function sparkle(x, y, len, n) { for (let i = 0; i < n; i++) { const k = (time * 1.4 + i / n) % 1; if (vec) { cc(g, x - k * len, y + Math.sin(i * 3) * 5 + k * 8, 1.1 - k * .6, 'a7c'[i % 3]); continue; } g.fillStyle = PAL['a7c'[i % 3]]; g.fillRect(Math.round(x - k * len), Math.round(y + Math.sin(i * 3) * 5 + k * 8), k < .6 ? 2 : 1, k < .6 ? 2 : 1); } }
 function drawIntro() {
   const t = time - introT, [ox, gy] = yard(clamp((t - I_DOOR) / .3, 0, 1)), x0 = ox + 36, base = gy + 5, still = calm.matches;
   if (t > I_HOP - .3) {                                         // o elfo vem à porta dar tchau
     const up = still ? 0 : Math.round(Math.abs(Math.sin(time * 9)) * 2);
-    g.drawImage(ELF, ox + 5, gy - 16 - up); g.fillStyle = PAL[3]; g.fillRect(ox + 19, gy - 13 - up, 2, 5); g.fillStyle = PAL.f; g.fillRect(ox + 19 + (up > 1 ? 1 : 0), gy - 15 - up, 2, 2);
+    g.drawImage(ELF, ox + 5, gy - 16 - up); if (vec) { limb('3', ox + 17, gy - 6 - up, ox + 20, gy - 11 - up, 1.7); limb('f', ox + 20.6, gy - 12.6 - up, ox + 20.6, gy - 12.6 - up, 1.6); } else { g.fillStyle = PAL[3]; g.fillRect(ox + 19, gy - 13 - up, 2, 5); g.fillStyle = PAL.f; g.fillRect(ox + 19 + (up > 1 ? 1 : 0), gy - 15 - up, 2, 2); }
   }
   const fly = clamp((t - I_OFF) / (I_UP - I_OFF), 0, 1), seated = t > I_HOP + .4;
   if (fly < 1) {
@@ -448,6 +453,7 @@ function drawIntro() {
   if (dark > 0) { g.fillStyle = `rgba(0,0,0,${Math.min(1, dark)})`; g.fillRect(-4, -4, W + 8, H + 8); }
 }
 function house(x, gy, n, lit) {
+  if (vec) return vHouse(x, gy, n, lit);
   x = Math.round(x); g.fillStyle = PAL['425'[((n % 3) + 3) % 3]]; g.fillRect(x + 3, gy - 17, 24, 17);
   g.fillStyle = PAL[2]; g.fillRect(x + 17, gy - 34, 5, 12); g.fillStyle = PAL[7]; g.fillRect(x + 16, gy - 35, 7, 2);
   for (let i = 0; i < 12; i++) { g.fillStyle = PAL[i < 9 ? '7' : '6']; g.fillRect(x + 14 - Math.round(i * 1.25), gy - 28 + i, 2 + Math.round(i * 2.5), 1); }
@@ -460,7 +466,7 @@ function flyScene(t) {           // voo sobre a vila, presentes nas chaminés
   nightSky(gy, mx, my, mr);
   hills(gy - 26, 6, run * .25, '#1b2850', '#4a5d99'); hills(gy - 12, 4, run * .5, '#25366b', '#7f92c9');
   for (let i = Math.floor(run * .8 / 37) - 1; i * 37 - run * .8 < W + 20; i++) pine(i * 37 - run * .8 + 8, gy - 1, 15 + (i * 7 % 3 + 3) % 3 * 4);
-  g.fillStyle = PAL[7]; g.fillRect(-4, gy - 1, W + 8, H); g.fillStyle = '#c9d6f2'; g.fillRect(-4, gy + 8, W + 8, H);
+  if (vec) vGround(gy - 1); else { g.fillStyle = PAL[7]; g.fillRect(-4, gy - 1, W + 8, H); g.fillStyle = '#c9d6f2'; g.fillRect(-4, gy + 8, W + 8, H); }
   const tx = W / 2 - 41 + (calm.matches ? 0 : Math.sin(time * 1.3) * 4), ty = H * .47 + (calm.matches ? 0 : Math.sin(time * 2.2) * 5), first = firstHouse();
   let gone = 0;
   for (let n = Math.floor((run - 90 - W) / LOT); n * LOT + 90 - run < W + 10; n++) {
@@ -471,13 +477,14 @@ function flyScene(t) {           // voo sobre a vila, presentes nas chaminés
     const k = (t - land + 1.1) / 1.1;
     if (k > 0 && k < 1) {                                       // presente de paraquedas
       const X = Math.round(tx + 4 + (x + 19 - tx - 4) * k), Y = Math.round(ty - 6 + (gy - 36 - ty + 6) * k * (.55 + .45 * k));
-      g.fillStyle = PAL['8bc'[((n % 3) + 3) % 3]]; g.fillRect(X - 5, Y - 15, 11, 3); g.fillRect(X - 3, Y - 17, 7, 2); g.fillStyle = PAL[6]; g.fillRect(X - 5, Y - 12, 1, 3); g.fillRect(X + 5, Y - 12, 1, 3); g.fillRect(X - 3, Y - 9, 1, 2); g.fillRect(X + 3, Y - 9, 1, 2);
+      if (vec) { for (const d of [-6, -2, 2, 6]) curve(g, [X + d, Y - 12, X, Y - 5], '7', .5); g.beginPath(); g.arc(X, Y - 11.5, 6.5, Math.PI, 0); g.closePath(); paintOn(g, '8bc'[((n % 3) + 3) % 3], INK, .8); }
+      else { g.fillStyle = PAL['8bc'[((n % 3) + 3) % 3]]; g.fillRect(X - 5, Y - 15, 11, 3); g.fillRect(X - 3, Y - 17, 7, 2); g.fillStyle = PAL[6]; g.fillRect(X - 5, Y - 12, 1, 3); g.fillRect(X + 5, Y - 12, 1, 3); g.fillRect(X - 3, Y - 9, 1, 2); g.fillRect(X + 3, Y - 9, 1, 2); }
       gift(g, X - 4, Y + 1, 9, 7, 'c8b'[((n % 3) + 3) % 3], 'a7a'[((n % 3) + 3) % 3]);
     } else if (t >= land && t < land + .6) for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283, q = (t - land) * 30; g.fillStyle = PAL['a7e'[i % 3]]; g.fillRect(Math.round(x + 19 + Math.cos(a) * q), Math.round(gy - 38 + Math.sin(a) * q * .7 - 4), 2, 2); }
   }
   const e = out * out, k = 1 - out * .72, X = tx + e * (W * .55 + 40), Y = ty - e * H * .36 - Math.sin(out * Math.PI) * 8;
   if (out < 1) {
-    for (let i = 0; i < 16; i++) { const q = (time * 1.1 + i / 16) % 1; g.fillStyle = PAL['a7ca'[i % 4]]; const z = q < .5 ? 2 : 1; g.fillRect(Math.round(X - q * 46 * k), Math.round(Y - 5 + Math.sin(i * 5 + time) * 6 * k + q * 7 + (out ? q * 20 * out : 0)), z, z); }
+    for (let i = 0; i < 16; i++) { const q = (time * 1.1 + i / 16) % 1; g.fillStyle = PAL['a7ca'[i % 4]]; const z = q < .5 ? 2 : 1; if (vec) { cc(g, X - q * 46 * k, Y - 5 + Math.sin(i * 5 + time) * 6 * k + q * 7 + (out ? q * 20 * out : 0), z * .55, 'a7ca'[i % 4]); continue; } g.fillRect(Math.round(X - q * 46 * k), Math.round(Y - 5 + Math.sin(i * 5 + time) * 6 * k + q * 7 + (out ? q * 20 * out : 0)), z, z); }
     g.save(); g.translate(Math.round(X), Math.round(Y)); g.scale(k, k); team(0, 0, Math.max(1, 8 - gone), true, true, .08 + out * .25); g.restore();
   }
   if (t < S_EXIT) center('ENTREGANDO OS PRESENTES', gy + 13, '2'); else if (t < S_BAN) ribbon('PRESENTES ENTREGUES!', 14);
@@ -615,6 +622,7 @@ function drawBonus(low) {            // faixa rápida: estica, pisca e some, sem
 }
 function ribbon(s, y, k = 1, accent = 0, col = '7') {       // faixa de fita com pontas
   const w = textW(s, k) + 12, h = 5 * k + 8 + accent, x = Math.round(W / 2 - w / 2);      // accent = folga para o acento
+  if (vec) { vRibbon(x, y, w, h); return center(s, y + 4 + accent, col, k); }
   g.fillStyle = PAL[2];
   for (const d of [-1, 1]) { const X = d < 0 ? x - 9 : x + w - 3; g.fillRect(X, y + 4, 12, h); g.fillStyle = PAL[1]; g.fillRect(d < 0 ? X : X + 9, y + 4 + (h >> 1) - 2, 3, 4); g.fillStyle = PAL[2]; }
   g.fillStyle = PAL[8]; g.fillRect(x, y, w, h);
@@ -642,6 +650,7 @@ function drawPack(R) {               // saco e bonecos pulando para dentro
   if (tied) {
     const hh = Math.round(SACK_SHUT.height * k); g.drawImage(SACK_SHUT, X, base - hh, w, hh);
     const by = base - hh + Math.round(3 * k), c = Math.round(cx);                                   // laço
+    if (vec) { for (const s of [-1, 1]) { curve(g, [c, by + 1, c + s * 5, by + 6, c + s * 8, by + 11], INK, 4.4); curve(g, [c, by + 1, c + s * 5, by + 6, c + s * 8, by + 11], '8', 3); oval(g, c + s * 7, by - .5, 6.4, 3.8, s * -.3, '8', INK, .9); oval(g, c + s * 7.5, by - .4, 2.8, 1.5, s * -.3, '2'); } cc(g, c, by + .5, 3, 'a', INK, .9); return; }
     for (const s of [-1, 1]) { g.fillStyle = PAL[8]; g.fillRect(c + (s < 0 ? -13 : 3), by - 3, 10, 7); g.fillStyle = PAL[2]; g.fillRect(c + (s < 0 ? -10 : 6), by - 1, 4, 3); g.fillStyle = PAL[8]; g.fillRect(c + (s < 0 ? -9 : 5), by + 4, 4, 7); }
     g.fillStyle = PAL.a; g.fillRect(c - 3, by - 2, 6, 5);
     return;
@@ -658,6 +667,7 @@ function drawPack(R) {               // saco e bonecos pulando para dentro
   });
   g.drawImage(SACK, X, base - h, w, h);
   if (drop >= 1) for (const s of [-1, 1]) {                    // luvas segurando a boca do saco
+    if (vec) { const X = cx + s * w / 2; cc(g, X, base - h + 1.5, 4, '5', INK, .9); rr(g, X - 4.5, base - h - 5, 9, 4, 2, '7', INK, .9); continue; }
     g.fillStyle = PAL[7]; g.fillRect(Math.round(cx + s * (w / 2)) - 4, base - h - 4, 8, 3); g.fillStyle = PAL[0]; g.fillRect(Math.round(cx + s * (w / 2)) - 3, base - h - 1, 7, 7);
   }
 }
@@ -665,6 +675,7 @@ function drawParty(R) {
   const t = time - waveT;
   for (const d of deco) {
     if (d.img) { g.drawImage(d.img, Math.round(d.x + Math.sin(time * 2 + d.ph) * 5), Math.round(d.y)); continue; }
+    if (vec) { for (let i = 0; i < d.len; i += .5) { const a = i * .4 + time * 5 + d.ph; g.fillStyle = PAL[d.c[Math.cos(a) > 0 ? 0 : 1]]; g.fillRect(d.x + Math.sin(a) * 4, d.y + i, 3, 1.1); } continue; }
     for (let i = 0; i < d.len; i++) {                          // fita enrolada, frente e verso
       const a = i * .55 + time * 5 + d.ph;
       g.fillStyle = PAL[d.c[Math.cos(a) > 0 ? 0 : 1]]; g.fillRect(Math.round(d.x + Math.sin(a) * 4), Math.round(d.y + i), 3, 1);
@@ -713,8 +724,10 @@ function drawCan(p, o, R) {
   g.drawImage(img, L, T, w, h);
   if (t >= 0) for (let i = 0; i < 14; i++) { const f = (time * 4 + i / 14) % 1; g.fillStyle = PAL[i % 2 ? 'a' : '9']; g.fillRect(Math.round(L - f * 34), Math.round(T + 2 * s + (i % 5 - 2) * f * 5), 2, 2); }      // jato
   else if (state === 'play' && p === folk.get(index) && time % .4 < .26) {                                // alerta
-    const X = Math.round(x + w / 2 + 9), Y = R.base - 40; g.fillStyle = PAL[0]; for (let i = 0; i < 13; i++) g.fillRect(X - (i >> 1) - 2, Y + i - 1, (i >> 1) * 2 + 5, 1);
-    g.fillStyle = PAL.a; for (let i = 0; i < 11; i++) g.fillRect(X - (i >> 1), Y + i, (i >> 1) * 2 + 1, 1); g.fillStyle = PAL[0]; g.fillRect(X, Y + 4, 1, 3); g.fillRect(X, Y + 8, 1, 1);
+    const X = Math.round(x + w / 2 + 9), Y = R.base - 40;
+    if (vec) { poly(g, [[X, Y - .5], [X + 7.5, Y + 12], [X - 7.5, Y + 12]], 'a', INK, 1.8); curve(g, [X, Y + 4.2, X, Y + 7.4], INK, 1.5); cc(g, X, Y + 9.9, .85, INK); }
+    else { g.fillStyle = PAL[0]; for (let i = 0; i < 13; i++) g.fillRect(X - (i >> 1) - 2, Y + i - 1, (i >> 1) * 2 + 5, 1);
+    g.fillStyle = PAL.a; for (let i = 0; i < 11; i++) g.fillRect(X - (i >> 1), Y + i, (i >> 1) * 2 + 1, 1); g.fillStyle = PAL[0]; g.fillRect(X, Y + 4, 1, 3); g.fillRect(X, Y + 8, 1, 1); }
   }
   if (p.ok && time - p.ok < .75) g.drawImage(CHECK, Math.round(clamp(x, 18, W) - 11), R.base - 60, 22, 18);
 }
@@ -747,16 +760,17 @@ function drawIce() {                 // bolha com floco e setas chamando para ci
   const t = time - ice.t, left = ICE.stay - t; if (left < 1.3 && Math.floor(time * 9) % 2) return;
   const {x, y} = icePos(), bob = calm.matches ? 0 : Math.round(Math.sin(time * 4) * 2), k = Math.min(1, t / .2), q = Math.round(14 * k), Y = y + bob, glow = calm.matches ? 2 : 2 + Math.round(Math.sin(time * 8));
   disk('rgba(41,173,255,.28)', x, Y, q + 2 + glow); disk(PAL[7], x, Y, q); disk(PAL.c, x, Y, q - 1); disk('#0b4f8f', x, Y, q - 3);
-  if (k >= 1) { g.drawImage(FLAKE, x - 11, Y - 11, 22, 22); g.fillStyle = PAL[7]; g.fillRect(x - 8, Y - 10, 3, 2); g.fillRect(x - 10, Y - 8, 2, 2); }
+  if (k >= 1) { g.drawImage(FLAKE, x - 11, Y - 11, 22, 22); if (vec) curve(g, [x - 10, Y - 4, x - 8, Y - 9, x - 3, Y - 10.5], 'rgba(255,255,255,.75)', 1.6); else { g.fillStyle = PAL[7]; g.fillRect(x - 8, Y - 10, 3, 2); g.fillRect(x - 10, Y - 8, 2, 2); } }
   for (let i = 0; i < 3; i++) {
-    const f = calm.matches ? i / 3 : (time * 1.6 + i / 3) % 1, ay = Math.round(y + 34 - f * 15); g.fillStyle = PAL[f > .66 ? 'c' : f > .33 ? '7' : 'a'];
-    for (let j = 0; j < 5; j++) { g.fillRect(x - j - 1, ay + j, 2, 2); g.fillRect(x + j, ay + j, 2, 2); }
+    const f = calm.matches ? i / 3 : (time * 1.6 + i / 3) % 1, ay = Math.round(y + 34 - f * 15); g.fillStyle = PAL[7];
+    chevron(x, ay, f > .66 ? 'c' : f > .33 ? '7' : 'a');
   }
 }
 function drawFrost(R) {              // esteira congelada
   const b = R.base, fade = slowLeft < 2 && Math.floor(time * 6) % 2;
   g.fillStyle = PAL[fade ? '6' : 'c']; g.fillRect(-4, b - 1, W + 8, 2); g.fillRect(-4, b + 10, W + 8, 2);
   g.fillStyle = 'rgba(131,214,255,.35)'; g.fillRect(-4, b + 1, W + 8, 9);
+  if (vec) { for (let x = -2; x < W + 4; x += 5) { const h = 4 + (x * 7 % 5 + 5) % 5; poly(g, [[x, b + 11.5], [x + 4.4, b + 11.5], [x + 2.2, b + 12 + h]], x % 2 ? '7' : '#bfeaff'); } return; }
   for (let x = -2; x < W + 4; x += 5) { const h = 2 + (x * 7 % 5 + 5) % 5; g.fillStyle = PAL[7]; g.fillRect(x, b + 12, 3, h - 1); g.fillStyle = PAL.c; g.fillRect(x + 1, b + 11 + h, 1, 2); g.fillStyle = PAL[7]; g.fillRect(x + 1, b - 2 - (x % 3 ? 0 : 1), 3, 1); }
 }
 function drawSlowBar(low) {          // quanto falta para descongelar
@@ -787,8 +801,8 @@ function pullHat(p) {      // a garra puxa o chapéu que sobra
 function drawPullHint(R, x) {        // setas subindo ao lado de quem tem dois chapéus
   const X = Math.round(x + 25);
   for (let i = 0; i < 3; i++) {
-    const f = calm.matches ? i / 3 : (time * 1.6 + i / 3) % 1, y = Math.round(R.base - 26 - f * 22); g.fillStyle = PAL[f > .66 ? '8' : f > .33 ? '7' : 'a'];
-    for (let j = 0; j < 5; j++) { g.fillRect(X - j - 1, y + j, 2, 2); g.fillRect(X + j, y + j, 2, 2); }
+    const f = calm.matches ? i / 3 : (time * 1.6 + i / 3) % 1, y = Math.round(R.base - 26 - f * 22); g.fillStyle = PAL[7];
+    chevron(X, y, f > .66 ? '8' : f > .33 ? '7' : 'a');
   }
 }
 function giveHat() {
@@ -939,6 +953,7 @@ function noelArms(cx, y, w, k, swing) {      // atrás do corpo, saindo dos ombr
 }
 const rawDraw = g.drawImage.bind(g);
 g.drawImage = (im, x, y, w = im.width, h = im.height) => {      // troca o sprite pelo SVG quando houver
+  if (vec && im.paint) { g.save(); g.translate(x, y); g.scale(w / im.width, h / im.height); im.paint(g); g.restore(); return; }
   if (!vec || !im.vec) return rawDraw(im, x, y, w, h);
   g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; rawDraw(im.vec, x, y, w, h); g.imageSmoothingEnabled = false;
 };
@@ -950,6 +965,136 @@ function loadVec() {
   if (vecAsked) return; vecAsked = true;
   for (const [name, sprite] of VEC_ART) { const im = new Image(); im.onload = () => { sprite.svg = im; raster(sprite); vecOk++; }; im.src = `art/${name}.svg?${VERSION}`; }
 }
+// ---------- Cenário do modo VEC: as mesmas cenas, em formas lisas ----------
+// Cada função daqui substitui a irmã em pixels (gear -> vGear...). As medidas são as mesmas, em unidades do jogo.
+const INK = PAL[1], TAU = Math.PI * 2;
+function paintOn(q, fill, line, lw = .9) { if (fill) { q.fillStyle = PAL[fill] || fill; q.fill(); } if (line) { q.strokeStyle = PAL[line] || line; q.lineWidth = lw; q.lineJoin = q.lineCap = 'round'; q.stroke(); } }
+function rr(q, x, y, w, h, r, fill, line, lw) {       // retângulo de cantos redondos; r pode ser [cima, baixo]
+  const [a, b] = (Array.isArray(r) ? r : [r, r]).map(v => Math.max(0, Math.min(v, w / 2, h / 2)));
+  q.beginPath(); q.moveTo(x + a, y); q.arcTo(x + w, y, x + w, y + h, a); q.arcTo(x + w, y + h, x, y + h, b); q.arcTo(x, y + h, x, y, b); q.arcTo(x, y, x + w, y, a); q.closePath(); paintOn(q, fill, line, lw);
+}
+function cc(q, x, y, r, fill, line, lw) { q.beginPath(); q.arc(x, y, Math.max(0, r), 0, TAU); paintOn(q, fill, line, lw); }
+function oval(q, x, y, rx, ry, a, fill, line, lw) { q.beginPath(); q.ellipse(x, y, rx, ry, a, 0, TAU); paintOn(q, fill, line, lw); }
+function poly(q, pts, fill, line, lw) { q.beginPath(); pts.forEach(([x, y], i) => i ? q.lineTo(x, y) : q.moveTo(x, y)); q.closePath(); paintOn(q, fill, line, lw); }
+function curve(q, pts, line, lw) { q.beginPath(); q.moveTo(pts[0], pts[1]); pts.length > 6 ? q.bezierCurveTo(...pts.slice(2)) : pts.length > 4 ? q.quadraticCurveTo(...pts.slice(2)) : q.lineTo(pts[2], pts[3]); paintOn(q, null, line, lw); }
+function fade(q, y0, y1, ...cols) { const f = q.createLinearGradient(0, y0, 0, y1); cols.forEach((c, i) => f.addColorStop(i / (cols.length - 1), c)); return f; }
+const glow = (q, x, y, r, rgb, a) => { const f = q.createRadialGradient(x, y, 0, x, y, r); f.addColorStop(0, `rgba(${rgb},${a})`); f.addColorStop(1, `rgba(${rgb},0)`); q.fillStyle = f; q.fillRect(x - r, y - r, r * 2, r * 2); };
+// marcas usadas como sprite: visto, xis e raio
+CHECK.paint = q => { for (const [c, w] of [['0', 3.6], ['b', 2]]) { q.beginPath(); q.moveTo(1.9, 5.2); q.lineTo(4.4, 7.2); q.lineTo(9.3, 1.8); paintOn(q, null, c, w); } };
+CROSS.paint = q => { for (const [c, w] of [['0', 3.4], ['8', 2]]) { q.beginPath(); q.moveTo(1.8, 1.8); q.lineTo(7.2, 7.2); q.moveTo(7.2, 1.8); q.lineTo(1.8, 7.2); paintOn(q, null, c, w); } };
+BOLT.paint = q => poly(q, [[3.6, 0], [.3, 3.8], [2.2, 3.9], [1.1, 7], [4.8, 2.9], [2.9, 2.8]], 'a');
+function vGift(q, x, y, w, h, a, b) {
+  const m = x + w / 2; rr(q, x, y - h, w, h, 1.4, a, INK, .8); q.save(); rr(q, x, y - h, w, h, 1.4); q.clip(); q.fillStyle = 'rgba(29,43,83,.22)'; q.fillRect(x + w * .74, y - h, w, h); q.fillStyle = PAL[b]; q.fillRect(m - 1.3, y - h, 2.6, h); q.fillRect(x, y - h + 3, w, 2); q.restore();
+  for (const s of [-1, 1]) oval(q, m + s * 2.3, y - h - 1.6, 2.4, 1.4, s * -.45, b, INK, .7); cc(q, m, y - h - .8, 1.1, b, INK, .6);
+}
+function vScene(q) {
+  const R = ring(), b = R.base;
+  q.fillStyle = fade(q, 0, b, '#1a2650', '#26376f'); q.fillRect(0, 0, W, b + 2);
+  for (let y = b % 9 - 9, r = 0; y < b; y += 9, r++) for (let x = (W >> 1) % 18 - 18 + (r & 1) * 9; x < W; x += 18) rr(q, x + .5, y + .5, 17, 8, 1.6, (x * 7 + y * 13 | 0) % 5 ? 'rgba(255,255,255,.022)' : 'rgba(255,255,255,.055)');
+  if (R.top > 24) {
+    const y = R.top - 22;
+    for (const x of [W / 2 - 50, W / 2 + 50]) rr(q, x - 3, -4, 6, y + 7, 2, '#3b4f8c', INK);
+    rr(q, -6, y, W + 12, 6, 3, '#3b4f8c', INK); rr(q, -4, y + 1.2, W + 8, 1.1, .5, 'rgba(255,255,255,.2)');
+    for (const x of [W / 2 - 50, W / 2, W / 2 + 50]) rr(q, x - 3.5, y - 1.5, 7, 9, 1.6, '#5468a8', INK);
+  }
+  for (const {x, y, w, h} of windows()) {
+    glow(q, x + w / 2, y + h / 2, 30, '110,150,255', .16);
+    rr(q, x, y, w, h, [10, 2], '4', INK, 1); rr(q, x + 1, y + 1, w - 2, h - 2, [9, 1.5], null, 'rgba(255,204,170,.28)', .7);
+    rr(q, x + 2.6, y + 2.6, w - 5.2, h - 5, [8, 1]); q.save(); q.clip(); q.fillStyle = fade(q, y, y + h, '#070b1f', '#1f3270'); q.fillRect(x, y, w, h);
+    cc(q, x + 18.5, y + 9, 2.7, 'a'); cc(q, x + 17.2, y + 8.2, 2.4, '#0c1230');
+    q.beginPath(); q.ellipse(x + 8, y + h + 1, 17, 8, 0, 0, TAU); paintOn(q, '#c9d6f2'); vPine(q, x + 8, y + h - 5, 13); q.restore();
+    rr(q, x - 1.5, y + h - 3, w + 3, 4, 1.5, '4', INK, .8); q.beginPath(); q.moveTo(x + 1, y + h - 2.6); q.quadraticCurveTo(x + 7, y + h - 7, x + 13, y + h - 4); q.quadraticCurveTo(x + 20, y + h - 6.5, x + w - 1, y + h - 2.6); q.closePath(); paintOn(q, '7');
+  }
+  q.fillStyle = fade(q, b + 10, H, '#0f1734', '#1b2650'); q.fillRect(0, b + 10, W, H);
+  for (let y = b + 12, r = 0; y < H; y += 10, r++) for (let x = (W >> 1) % 20 - 20 + (r & 1) * 10; x < W; x += 20) rr(q, x + .4, y + .4, 9.2, 9.2, 1.2, 'rgba(255,255,255,.035)');
+  const f = R.ef, L = Math.round(R.ex) - 46, right = R.under ? R.ex + 46 : W / 2 + 74;
+  for (let x = L - 14, i = 0; x > -16; x -= 17, i++) { vGift(q, x, f, 14, 13 + i % 2 * 4, 'c8e'[i % 3], 'a7b'[i % 3]); if (i % 2 === 0) vGift(q, x + 2, f - 16, 10, 8, '8bc'[i % 3], '7ae'[i % 3]); }
+  for (let x = Math.round(right), i = 0; x < W + 2; x += 17, i++) { vGift(q, x, f, 14, 15 - i % 2 * 4, 'b2c'[i % 3], '8a7'[i % 3]); if (i % 2 === 0) vGift(q, x + 2, f - 18, 10, 8, 'e9b'[i % 3], '7c8'[i % 3]); }
+}
+function vGear(cx, cy, r, a) {
+  g.beginPath();
+  for (let i = 0; i < 10; i++) for (const [d, k] of [[-.2, r - 2.4], [-.13, r + 1.4], [.13, r + 1.4], [.2, r - 2.4]]) { const t = a * 1 + i * TAU / 10 + d; g.lineTo(cx + Math.cos(t) * k, cy + Math.sin(t) * k); }
+  g.closePath(); g.moveTo(cx + r * .5, cy); g.arc(cx, cy, r * .5, 0, TAU, true); g.fillStyle = '#33467f'; g.fill('evenodd');
+  for (let i = 0; i < 4; i++) { const t = a + i * Math.PI / 2; curve(g, [cx, cy, cx + Math.cos(t) * r * .6, cy + Math.sin(t) * r * .6], '#33467f', r * .16); } cc(g, cx, cy, r * .2, '#4a5d99');
+}
+function vWindowFront(t) {
+  for (const o of windows()) {
+    g.save(); rr(g, o.x + 2.6, o.y + 2.6, o.w - 5.2, o.h - 7, [8, 0]); g.clip();
+    for (const f of flakes) cc(g, o.x + 3 + ((f.x * 20 + Math.sin(t + f.w) * 2) % 20 + 20) % 20, o.y + 3 + (f.y * 24 + t * f.v) % 24, .45 + f.w * .06, '7');
+    g.restore(); g.fillStyle = PAL[4]; g.fillRect(o.x + 12.2, o.y + 2, 1.6, o.h - 6); g.fillRect(o.x + 2, o.y + 14.6, o.w - 4, 1.6);
+    curve(g, [o.x + 5, o.y + 11, o.x + 8, o.y + 6], 'rgba(255,255,255,.25)', .8);
+  }
+}
+function vLights(y0) {
+  let n = 0;
+  for (let x = W / 2 % 32 - 32; x < W; x += 32) {
+    curve(g, [x, y0, x + 16, y0 + 10, x + 32, y0], '3', 1);
+    for (let i = 0; i < 4; i++, n++) { const p = (i + .5) / 4, X = x + p * 32, Y = y0 + 20 * p * (1 - p), lit = calm.matches || (n + Math.floor(beat)) % 2, c = '8abce9'[n % 6]; if (lit) { g.globalAlpha = .28; cc(g, X, Y + 2.6, 3.6, c); g.globalAlpha = 1; } rr(g, X - .8, Y - .3, 1.6, 1.4, .3, '5'); oval(g, X, Y + 2.7, 1.3, 1.8, 0, lit ? c : '#46506f'); }
+  }
+}
+function vBelt(R) {
+  const b = R.base, off = pos * gap(), m = (v, n) => (v % n + n) % n, ok = time - okT < .4;
+  g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(-4, b + 11, W + 8, 4);
+  g.fillStyle = fade(g, b, b + 12, '#3a4166', '#171c35'); g.fillRect(-4, b, W + 8, 12);
+  for (let x = m(W / 2, 14) - 14; x < W + 14; x += 14) { const a = -off / 3; cc(g, x, b + 5.8, 3.7, '#7d86a8', '#0d1228', .9); cc(g, x, b + 5.8, 1.3, '#2c3357'); for (let i = 0; i < 3; i++) curve(g, [x + Math.cos(a + i * TAU / 3) * 1.6, b + 5.8 + Math.sin(a + i * TAU / 3) * 1.6, x + Math.cos(a + i * TAU / 3) * 2.8, b + 5.8 + Math.sin(a + i * TAU / 3) * 2.8], '7', .7); }
+  g.fillStyle = PAL[ok ? 'b' : 6]; g.fillRect(-4, b - 1, W + 8, 2.6); g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(-4, b - 1, W + 8, .7);
+  for (let x = -m(off, 8) - 8; x < W + 8; x += 8) curve(g, [x + .6, b - .5, x - .3, b + 1.2], '5', .9);
+  g.fillStyle = PAL[ok ? 'b' : 8]; g.fillRect(-4, b + 9.8, W + 8, 2.4); for (let x = m(W / 2, 8) - 8; x < W + 8; x += 8) poly(g, [[x + 1.4, b + 9.8], [x + 5.2, b + 9.8], [x + 3.8, b + 12.2], [x, b + 12.2]], '7');
+}
+function vRail(y) { g.fillStyle = fade(g, y - .5, y + 3, '#dfe3f0', '#7d86a8'); g.fillRect(-4, y - .3, W + 8, 3.1); g.fillStyle = INK; g.fillRect(-4, y + 2.8, W + 8, .6); }
+function vClaw(x, y, hub, open, hat) {
+  curve(g, [x, y + 3, x, hub], INK, 3); curve(g, [x, y + 3, x, hub], '6', 1.6);
+  rr(g, x - 8.5, y - 3, 17, 6.4, 2, '9', INK); rr(g, x - 7, y - 2, 14, 1.4, .7, 'a'); for (const d of [-5, 5]) cc(g, x + d, y + 3.8, 1.9, '5', INK, .8);
+  if (hat) hat();
+  for (const d of [-1, 1]) { const c = open ? [x + d * 3, hub + 2, x + d * 11, hub + 4, x + d * 14, hub + 9, x + d * 14.5, hub + 17] : [x + d * 3, hub + 2, x + d * 14, hub + 4, x + d * 14, hub + 15, x + d * 8, hub + 20]; curve(g, c, INK, 3.4); curve(g, c, '6', 1.9); cc(g, c[6], c[7], 1.4, '9', INK, .7); }
+  rr(g, x - 5.5, hub - 1, 11, 5.4, 2, '9', INK); rr(g, x - 4, hub - .1, 8, 1.2, .6, 'a');
+}
+function vPanel(px, f, press, pull) {
+  const lx = pull ? -4.5 : 3.5; curve(g, [px + 8, f - 12, px + 8 + lx, f - 21], INK, 3); curve(g, [px + 8, f - 12, px + 8 + lx, f - 21], '7', 1.6); cc(g, px + 8 + lx, f - 22, 2.5, 'a', INK, .9);
+  rr(g, px - .5, f - 13, 17, 13, 2.4, '#6a7192', INK, 1); rr(g, px + 1, f - 12, 14, 1.4, .7, 'rgba(255,255,255,.35)');
+  cc(g, px + 4.6, f - 6.2, 1.8, Math.floor(beat) % 2 ? 'b' : '3', INK, .7); if (press) glow(g, px + 11.4, f - 6.2, 7, '255,236,39', .7); cc(g, px + 11.4, f - 6.2, press ? 2.5 : 3, press ? 'a' : '8', INK, .8);
+}
+function vRibbon(x, y, w, h) {
+  for (const d of [-1, 1]) { const e = d < 0 ? x : x + w; poly(g, [[e - d * 4, y + 4], [e + d * 10, y + 4], [e + d * 6.5, y + 4 + h / 2], [e + d * 10, y + 4 + h], [e - d * 4, y + 4 + h]], '2', INK, .9); }
+  rr(g, x, y, w, h, 2.4, '8', INK, 1); rr(g, x + 1.6, y + 1.3, w - 3.2, .9, .4, 'a'); rr(g, x + 1.6, y + h - 2.2, w - 3.2, .9, .4, 'a');
+}
+function vSky(gy, mx, my, mr) {
+  g.fillStyle = fade(g, 0, gy, '#060a1c', '#101a3c', '#2a3b78'); g.fillRect(-4, -4, W + 8, gy + 8);
+  for (const o of stars) { g.globalAlpha = calm.matches ? .8 : .55 + .45 * Math.sin(time * 3 + o.p); cc(g, o.x * W, o.y * H, .35 + (o.p % 1) * .5, o.p > 4 ? 'a' : '7'); } g.globalAlpha = 1;
+  glow(g, mx, my, mr * 2, '255,240,170', .38); cc(g, mx, my, mr, '#ffe96b'); cc(g, mx - mr * .06, my - mr * .06, mr * .9, '#fff6b8');
+  for (const [x, y, q] of [[-.4, -.3, .2], [.3, .1, .26], [-.15, .5, .16], [.45, -.5, .1]]) cc(g, mx + x * mr, my + y * mr, q * mr, 'rgba(226,190,60,.38)');
+}
+function vHills(y, amp, scroll, c, cap) {
+  g.beginPath(); g.moveTo(-6, H + 4); for (let x = -6; x <= W + 8; x += 3) g.lineTo(x, y - Math.sin((x + scroll) * .043) * amp - Math.sin((x + scroll) * .019 + 2) * amp * 1.3); g.lineTo(W + 8, H + 4); g.closePath(); paintOn(g, c, cap, 1.4);
+}
+function vPine(q, x, y, h) {
+  const w = h * .42; rr(q, x - h * .06, y - 1, h * .12, 3.5, .5, '4');
+  for (let i = 2; i >= 0; i--) { const t = y - h + i * h * .27, e = y - h + (i + 1.45) * h * .3 + i * h * .02, k = w * (.55 + i * .23); q.beginPath(); q.moveTo(x, t); q.lineTo(x + k, e); q.quadraticCurveTo(x, e + h * .06, x - k, e); q.closePath(); paintOn(q, i % 2 ? '#0a7a4c' : '3', INK, .5); q.beginPath(); q.moveTo(x, t); q.lineTo(x + k * .42, t + (e - t) * .42); q.quadraticCurveTo(x, t + (e - t) * .3, x - k * .42, t + (e - t) * .42); q.closePath(); paintOn(q, '7'); }
+}
+function vGround(gy) { g.fillStyle = fade(g, gy, H, '#fff8f2', '#c4d2f2', '#aebfe8'); g.fillRect(-4, gy, W + 8, H); }
+function puff(x, y, k, z) { g.globalAlpha = .65 * (1 - k); cc(g, x, y, z, '#c9d0e6'); g.globalAlpha = 1; }
+function vFactory(bx, by, gy, open) {
+  rr(g, bx + 66, by - 20, 10, 24, 1, '2', INK); g.beginPath(); g.ellipse(bx + 71, by - 20, 7, 2.8, 0, 0, TAU); paintOn(g, '7', INK, .6);
+  if (!calm.matches) for (let i = 0; i < 5; i++) { const k = (time * .3 + i / 5) % 1; puff(bx + 71 + k * 13, by - 24 - k * 26, k, 2 + k * 4); }
+  rr(g, bx, by, 88, 58, 1.5, '2', INK, 1); g.save(); rr(g, bx, by, 88, 58, 1.5); g.clip(); for (let y = 0; y < 58; y += 6) for (let x = (y / 6 & 1) * -5; x < 88; x += 10) rr(g, bx + x + .4, by + y + .4, 9.2, 5.2, 1, '#93305f'); g.restore();
+  g.beginPath(); g.moveTo(bx - 4, by - 1); g.quadraticCurveTo(bx - 4, by - 7, bx + 4, by - 7); g.lineTo(bx + 84, by - 7); g.quadraticCurveTo(bx + 92, by - 7, bx + 92, by - 1); for (let x = 92; x > -4; x -= 8) g.quadraticCurveTo(bx + x - 4, by + 3 + (x * 5) % 4, bx + x - 8, by - .5); g.closePath(); paintOn(g, '7', INK, .7);
+  for (const x of [8, 34]) { glow(g, bx + x + 8, by + 22, 16, '255,236,39', .35); rr(g, bx + x, by + 14, 16, 16, 2, '4', INK, .8); rr(g, bx + x + 2, by + 16, 12, 12, 1, 'a'); g.fillStyle = PAL[4]; g.fillRect(bx + x + 7.3, by + 16, 1.4, 12); g.fillRect(bx + x + 2, by + 21.3, 12, 1.4); }
+  if (open) glow(g, bx + 75, gy - 10, 26, '255,236,39', .4 * open);
+  rr(g, bx + 64, gy - 30, 22, 30, [9, 0], '4', INK, .9); rr(g, bx + 66.5, gy - 27.5, 17, 27.5, [7.5, 0], '#ffd23e');
+  if (open < 1) { const w = 17 * (1 - open); g.save(); rr(g, bx + 66.5, gy - 27.5, 17, 27.5, [7.5, 0]); g.clip(); rr(g, bx + 66.5, gy - 27.5, w, 28, 0, '3', INK, .7); if (w > 8) { cc(g, bx + 66.5 + w / 2, gy - 17, 3.4, null, 'b', 2); cc(g, bx + 66.5 + w / 2, gy - 13.6, 1.1, '8'); cc(g, bx + 64.6 + w, gy - 11, .8, 'a'); } g.restore(); }
+  for (let i = 0; i < 9; i++) cc(g, bx + 4 + i * 10, by + 6 + (i % 2) * 1.6, 1.3, '8bca'[(i + Math.floor(beat)) % 4]);
+}
+function vHouse(x, gy, n, lit) {
+  const c = ['#b4593a', '#6a6684', '#8a3166'][((n % 3) + 3) % 3]; rr(g, x + 17, gy - 35, 5, 14, .6, '2', INK, .7); rr(g, x + 16, gy - 36.5, 7, 3, 1.5, '7', INK, .5);
+  if (lit) glow(g, x + 15, gy - 10, 22, '255,236,39', .45); rr(g, x + 3, gy - 18, 24, 18, 1, c, INK, .8);
+  g.beginPath(); g.moveTo(x + 15, gy - 30); g.lineTo(x + 30, gy - 16.5); g.quadraticCurveTo(x + 26, gy - 14, x + 22.5, gy - 16.5); g.quadraticCurveTo(x + 18.7, gy - 13.4, x + 15, gy - 16.5); g.quadraticCurveTo(x + 11.3, gy - 13.4, x + 7.5, gy - 16.5); g.quadraticCurveTo(x + 4, gy - 14, x, gy - 16.5); g.closePath(); paintOn(g, '7', INK, .8);
+  for (const d of [6, 18]) { rr(g, x + d, gy - 12.5, 6, 6, 1, lit ? 'a' : '#2a3b78', INK, .7); curve(g, [x + d + 3, gy - 12.5, x + d + 3, gy - 6.5], INK, .5); } rr(g, x + 12.8, gy - 9, 4.4, 9, [2.2, 0], '#3a2140', INK, .6);
+}
+function chevron(x, y, c) {          // seta para cima
+  if (vec) { for (const [col, w] of [[INK, 3.6], [c, 2.1]]) { g.beginPath(); g.moveTo(x - 4.4, y + 5); g.lineTo(x, y + .8); g.lineTo(x + 4.4, y + 5); paintOn(g, null, col, w); } return; }
+  g.fillStyle = PAL[c]; for (let j = 0; j < 5; j++) { g.fillRect(x - j - 1, y + j, 2, 2); g.fillRect(x + j, y + j, 2, 2); }
+}
+
 const modeBtn = document.getElementById('mode');
 function setMode(v) {
   vec = v; modeBtn.setAttribute('aria-checked', v); cv.classList.toggle('vec', v); if (v) loadVec();
@@ -983,6 +1128,7 @@ const flakes = Array.from({length: 14}, () => ({x: Math.random(), y: Math.random
 const WALL = '#1d2b53', BRICK = '#253566', DIM = '#32447c', NIGHT = '#0a1029', FLOOR = '#141d3b', TILE = '#1a2549';
 let scene = null;
 function gift(q, x, y, w, h, a, b) {       // y = chão
+  if (vec) return vGift(q, x, y, w, h, a, b);
   const R = (c, X, Y, ww, hh) => { q.fillStyle = PAL[c]; q.fillRect(X, Y, ww, hh); }, m = x + (w >> 1) - 1;
   R(a, x, y - h, w, h); R(b, m, y - h, 3, h); R(b, x, y - h + 3, w, 2);
   R(b, m - 3, y - h - 3, 3, 2); R(b, m + 3, y - h - 3, 3, 2); R(b, m, y - h - 1, 3, 1);
@@ -992,9 +1138,11 @@ function windows() {
   for (let i = 0; i < n; i++) for (const s of [-1, 1]) { const x = Math.round(W / 2 + s * ((wide ? 84 : 46) + i * 80)); if (x > -14 && x < W + 14) xs.push(x); }
   return xs.map(x => ({x: x - 13, y: Math.max(4, R.base - 90), w: 26, h: 32}));
 }
+const sceneKey = () => `${W} ${H} ${vec}`;
 function paintScene() {
   const R = ring(), b = R.base, c = document.createElement('canvas'), q = c.getContext('2d');
-  c.width = W; c.height = H;
+  c.width = W * S; c.height = H * S; c.key = sceneKey();
+  if (vec) { q.scale(S, S); vScene(q); scene = c; return; }
   const box = (col, x, y, w, h) => { q.fillStyle = PAL[col] || col; q.fillRect(Math.round(x), Math.round(y), w, h); };
   box(WALL, 0, 0, W, H);
   for (let y = b % 8 - 8, r = 0; y < b; y += 8, r++) {          // parede de tijolos
@@ -1022,6 +1170,7 @@ function paintScene() {
   scene = c;
 }
 function gear(cx, cy, r, a) {              // engrenagem movida pela esteira
+  if (vec) return vGear(cx, cy, r, a);
   const disc = (c, q) => { g.fillStyle = c; for (let y = -q; y <= q; y++) { const w = Math.floor(Math.sqrt(q * q - y * y)); g.fillRect(cx - w, cy + y, w * 2 + 1, 1); } };
   disc(DIM, r - 3);
   for (let i = 0; i < 8; i++) { const t = a + i * Math.PI / 4; for (const k of [r - 3, r]) g.fillRect(Math.round(cx + Math.cos(t) * k) - 2, Math.round(cy + Math.sin(t) * k) - 2, 4, 4); }
@@ -1029,24 +1178,26 @@ function gear(cx, cy, r, a) {              // engrenagem movida pela esteira
   for (let i = 0; i < 4; i++) for (let k = 0; k < r * .6; k++) { const t = a + i * Math.PI / 2; g.fillRect(Math.round(cx + Math.cos(t) * k), Math.round(cy + Math.sin(t) * k), 2, 2); }
 }
 function backdrop() {
-  if (!scene || scene.width !== W || scene.height !== H) paintScene();
-  g.fillStyle = FLOOR; g.fillRect(-4, -4, W + 8, H + 8); g.drawImage(scene, 0, 0);
+  if (!scene || scene.key !== sceneKey()) paintScene();
+  g.fillStyle = FLOOR; g.fillRect(-4, -4, W + 8, H + 8); g.drawImage(scene, 0, 0, W, H);
   const R = ring(), t = calm.matches ? 0 : time, turn = calm.matches ? 0 : -pos * gap() / 17;
   g.fillStyle = PAL[7];
-  for (const o of windows()) for (const f of flakes) {           // neve só lá fora
+  if (vec) vWindowFront(t); else for (const o of windows()) for (const f of flakes) {           // neve só lá fora
     const x = o.x + 3 + Math.floor(((f.x * 20 + Math.sin(t + f.w) * 2) % 20 + 20) % 20), y = o.y + 4 + Math.floor((f.y * 22 + t * f.v) % 22);
     g.fillRect(x, y, 1, 1);
   }
   g.fillStyle = PAL[4];                                          // caixilhos na frente da neve
-  for (const o of windows()) { g.fillRect(o.x + 12, o.y + 2, 2, o.h - 4); g.fillRect(o.x + 2, o.y + 15, o.w - 4, 2); }
+  if (!vec) for (const o of windows()) { g.fillRect(o.x + 12, o.y + 2, 2, o.h - 4); g.fillRect(o.x + 2, o.y + 15, o.w - 4, 2); }
   for (let x = W / 2 - 17, i = 0; x > -20; x -= 80, i++) { gear(Math.round(x), R.base - 22, 15, turn); gear(Math.round(x) + 28, R.base - 11, 9, -turn * 15 / 9 + .4); }
   for (let x = W / 2 + 63; x < W + 20; x += 80) { gear(Math.round(x), R.base - 22, 15, turn); gear(Math.round(x) + 28, R.base - 11, 9, -turn * 15 / 9 + .4); }
   if (R.top > 24 && !calm.matches) for (const s of [-1, 1]) for (let i = 0; i < 4; i++) {       // vapor saindo dos canos
     const k = (time * .5 + i / 4 + (s > 0 ? .5 : 0)) % 1; if (Math.floor(time / 2 + (s > 0 ? .5 : 0)) % 2) continue;
     g.fillStyle = k < .5 ? PAL[6] : PAL.d; const z = 2 + Math.floor(k * 4);
+    if (vec) { puff(W / 2 + s * (55 + k * 10), R.top - 19 - k * 14, k, 1.5 + k * 3); continue; }
     g.fillRect(Math.round(W / 2 + s * (55 + k * 10)), Math.round(R.top - 19 - k * 14), z, z);
   }
   const wide = W >= 200, y0 = wide ? 1 : R.rail + 3;                    // pisca-pisca
+  if (vec) return vLights(y0);
   for (let x = 0, n = 0; x < W; x++) {
     const p = ((x - W / 2) % 32 + 32) % 32 / 32, y = Math.round(y0 + Math.sin(p * Math.PI) * 5);
     g.fillStyle = PAL[3]; g.fillRect(x, y, 1, 1);
@@ -1060,6 +1211,7 @@ function ring() {          // base = topo da esteira; under = elfo embaixo da es
 }
 const lineX = o => W / 2 + o * gap();   // o tempo é a posição: +0,5 (direita) acabou de chegar, -0,5 (esquerda) acabou
 function belt(R) {         // esteira andando da direita para a esquerda
+  if (vec) return vBelt(R);
   const b = R.base, off = pos * gap(), m = (v, n) => (v % n + n) % n;
   g.fillStyle = PAL[0]; g.fillRect(-4, b - 1, W + 8, 13);
   g.fillStyle = PAL[6]; g.fillRect(-4, b - 1, W + 8, 3);
@@ -1078,13 +1230,14 @@ function belt(R) {         // esteira andando da direita para a esquerda
 }
 function drawClaw(R) {     // garra no trilho: acompanha o boneco da vez e solta o gorro
   const t = time - clawT, y = R.rail;
-  g.fillStyle = PAL[5]; g.fillRect(-4, y, W + 8, 3); g.fillStyle = PAL[6]; g.fillRect(-4, y, W + 8, 1);
+  if (vec) vRail(y); else { g.fillStyle = PAL[5]; g.fillRect(-4, y, W + 8, 3); g.fillStyle = PAL[6]; g.fillRect(-4, y, W + 8, 1); }
   if (state === 'wave') return;
   const cur = folk.get(index), wait = !!cur?.two, pulling = time - pullT < .2, sick = wait || !!cur?.glitch && (state === 'play' || state === 'title' && time - demoAt > .1);      // sick = com defeito
   const open = t < .28 || wait || pulling && time - pullT < .12, empty = t < .4 && time - pullT > .2 && clawT > pullT || pulling || wait, x = Math.round(clawX + (sick && !calm.matches && time - faultT < .7 | cur?.glitch ? Math.sin(time * 70) * 2 : 0));
   let up = t < .28 ? 0 : t < .4 ? (t - .28) / .12 : t < .55 ? 1 - (t - .4) / .15 : 0;       // sobe, pega outro gorro e desce
   if (bossT() >= 0) up = clamp((bossT() - .3) / .2, 0, 1) * (1 - bossSink());
   const hy = R.base - 76 - Math.round(up * 8), hub = hy - 9;                                 // hy = topo do gorro
+  if (vec) return vClaw(x, y, hub, open, empty ? null : () => g.drawImage(HATS[clawHat], x - 10, hy, 20, 16));
   g.fillStyle = PAL[6]; g.fillRect(x - 1, y + 3, 2, Math.max(0, hub - y - 3));
   g.fillStyle = PAL[9]; g.fillRect(x - 8, y - 2, 16, 6); g.fillStyle = PAL[0]; g.fillRect(x - 6, y + 2, 3, 3); g.fillRect(x + 3, y + 2, 3, 3);
   if (!empty) g.drawImage(HATS[clawHat], x - 10, hy, 20, 16);
@@ -1096,20 +1249,22 @@ function drawClaw(R) {     // garra no trilho: acompanha o boneco da vez e solta
 }
 function drawFault(R) {    // faíscas, fumaça e luz vermelha enquanto a garra está com defeito
   const x = Math.round(clawX), y = R.rail, on = Math.floor(time * 7) % 2;
-  g.fillStyle = PAL[on ? '8' : '2']; g.fillRect(x - 2, y - 1, 4, 3); if (on) { g.fillStyle = 'rgba(255,0,77,.3)'; g.fillRect(x - 12, y - 5, 24, 13); }
+  g.fillStyle = PAL[on ? '8' : '2']; g.fillRect(x - 2, y - 1, 4, 3); if (on && vec) glow(g, x, y + 1, 16, '255,0,77', .6); else if (on) { g.fillStyle = 'rgba(255,0,77,.3)'; g.fillRect(x - 12, y - 5, 24, 13); }
   if (calm.matches) return;
-  for (let i = 0; i < 4; i++) { const k = (time * .9 + i / 4) % 1, z = 2 + Math.floor(k * 4); g.fillStyle = `rgba(194,195,199,${.7 - k * .65})`; g.fillRect(Math.round(x + 6 + Math.sin(k * 5 + i) * 4), Math.round(y + 6 - k * 22), z, z); }
+  if (vec) for (let i = 0; i < 4; i++) { const k = (time * .9 + i / 4) % 1; puff(x + 6 + Math.sin(k * 5 + i) * 4, y + 6 - k * 22, k, 1.4 + k * 3.4); }
+  else for (let i = 0; i < 4; i++) { const k = (time * .9 + i / 4) % 1, z = 2 + Math.floor(k * 4); g.fillStyle = `rgba(194,195,199,${.7 - k * .65})`; g.fillRect(Math.round(x + 6 + Math.sin(k * 5 + i) * 4), Math.round(y + 6 - k * 22), z, z); }
   for (const d of [-1, 1]) if (Math.floor(time * 11 + d) % 3) g.drawImage(BOLT, x + d * 13 - 2, y + 9 + Math.floor(time * 11) % 3 * 3);
 }
 function drawElf(R) {      // o jogador: aperta o botão da garra e puxa a alavanca da esteira
   const t = time - elfT, scared = bossT() > .5 || state === 'play' && time - oilT < .8, fest = state === 'wave' && tied, quickYay = time - bonus.t > .2 && time - bonus.t < .63, iceYay = time - iceT < .43, yay = fest || iceYay || quickYay && !scared || elfK === 'next' && time - okT > .12 && time - okT < .55, toss = false, hold_ = state === 'title' ? .6 : .25, press = elfK === 'hat' && t < hold_, pull = elfK === 'next' && t < hold_;
   const x = Math.round(R.ex + (scared && !calm.matches ? Math.sin(time * 50) : 0)), f = R.ef, y = f - 40 - (toss ? Math.round(Math.sin(t / .3 * Math.PI) * 4) : yay ? Math.round(Math.abs(Math.sin((fest ? time * .55 : iceYay ? time - iceT : quickYay ? time - bonus.t - .2 : time - okT - .12) / .215 * Math.PI)) * 5) : 0);
   const px = Math.round(R.ex) + 22;                                                                             // painel com alavanca
+  if (vec) vPanel(px, f, press, pull); else {
   g.fillStyle = PAL[5]; g.fillRect(px, f - 13, 16, 13); g.fillStyle = PAL[6]; g.fillRect(px, f - 13, 16, 2);
   g.fillStyle = PAL[Math.floor(beat) % 2 ? 'b' : '3']; g.fillRect(px + 3, f - 8, 3, 3); g.fillStyle = PAL[press ? 'a' : 8]; g.fillRect(px + 9, f - (press ? 8 : 9), 5, press ? 4 : 5);
   const lx = pull ? -5 : 3; g.fillStyle = PAL[7];
   for (let i = 0; i < 8; i++) g.fillRect(px + 7 + Math.round(lx * i / 8), f - 14 - i, 2, 1);
-  g.fillStyle = PAL.a; g.fillRect(px + 6 + lx, f - 24, 4, 4);
+  g.fillStyle = PAL.a; g.fillRect(px + 6 + lx, f - 24, 4, 4); }
   if (isVec(ELF)) {
     const up = toss || scared || yay, raise = d => { limb('3', x + d * 7, y + 27, x + d * 13, y + 15, 3.6); limb('f', x + d * 13.6, y + 11.5, x + d * 13.6, y + 11.5, 3.6); };
     if (up) { raise(-1); raise(1); } else { limb('3', x - 7, y + 26, x - 11, y + 32, 3.6); limb('f', x - 12, y + 35, x - 12, y + 35, 3.4); }
@@ -1161,9 +1316,10 @@ function weep(L, T, w, s, [ex, ey], base, since) {
   const y0 = T + (ey + 1) * s;
   for (const side of [-1, 1]) {
     const x = side < 0 ? L + ex * s : L + w - (ex + 1) * s;
-    g.fillStyle = PAL.c; g.fillRect(Math.round(x), Math.round(y0), 2, 5);
+    if (vec) curve(g, [x + 1, y0, x + 1, y0 + 5], 'c', 2.2); else { g.fillStyle = PAL.c; g.fillRect(Math.round(x), Math.round(y0), 2, 5); }
     for (let i = 0; i < 4; i++) {       // gotas em arco para os lados
       const f = (t * 1.5 + i / 4 + (side > 0 ? .12 : 0)) % 1;
+      if (vec) { const X = x + side * f * 13 + 1, Y = y0 - Math.sin(f * Math.PI) * 6 + f * f * (base - y0 - 2); oval(g, X, Y + 1, 1.2, 1.7, 0, i % 2 ? '#d8f1ff' : 'c', INK, .4); continue; }
       g.fillStyle = PAL[i % 2 ? '7' : 'c'];
       g.fillRect(Math.round(x + side * f * 13), Math.round(y0 - Math.sin(f * Math.PI) * 6 + f * f * (base - y0 - 2)), 2, 3);
     }
@@ -1222,6 +1378,7 @@ function karaoke(y) {      // bolinha pulando na letra, no ritmo da música
   const mid = [];
   words.forEach((w, i) => { text(w, x, y, i <= n ? 'a' : 'd'); mid.push(x + textW(w) / 2); x += textW(w) + 5; });
   const bx = mid[n] + ((mid[n + 1] ?? mid[n]) - mid[n]) * fr, by = y - 8 - Math.sin(fr * Math.PI) * 6;
+  if (vec) return cc(g, bx, by, 2.5, '7');
   g.fillStyle = PAL[7]; const X = Math.round(bx), Y = Math.round(by);
   g.fillRect(X - 1, Y - 2, 3, 5); g.fillRect(X - 2, Y - 1, 5, 3);
 }
@@ -1240,7 +1397,7 @@ function draw() {
   const list = [...folk].map(([i, p]) => [p, i - pos]).filter(([, o]) => Math.abs(o) < span() + 1).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
   for (const [p, o] of list) drawPerson(p, o, R);
   if (state === 'wave') drawPack(R);
-  for (const b of bits2) { if (b.img) { g.drawImage(b.img, Math.round(b.x - 3), Math.round(b.y - 3)); continue; } g.fillStyle = PAL[b.c]; g.fillRect(Math.round(b.x), Math.round(b.y), 2, 2); }
+  for (const b of bits2) { if (b.img) { g.drawImage(b.img, Math.round(b.x - 3), Math.round(b.y - 3)); continue; } if (vec) { cc(g, b.x, b.y, 1.1, b.c); continue; } g.fillStyle = PAL[b.c]; g.fillRect(Math.round(b.x), Math.round(b.y), 2, 2); }
 
   if (bossT() < 0) { drawClaw(R); if (folk.get(index)?.two && state !== 'over') drawFault(R); }
   const top = R.top, low = R.tx;

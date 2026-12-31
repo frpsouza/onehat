@@ -39,7 +39,7 @@ canvas.vec{image-rendering:auto}
 <script>
 'use strict';
 // ---------- Ajustes de jogo ----------
-const VERSION = 'V31';                                      // aparece na abertura; aumentar a cada publicação
+const VERSION = 'V32';                                      // aparece na abertura; aumentar a cada publicação
 const HAT_CHANCE = 0.42;                                   // chance de já vir de chapéu
 const timeLimit = s => Math.max(0.8, 4 * 0.96 ** s);       // segundos que o carrossel leva por personagem
 const TICKS = 4;                                           // tic-tacs por personagem
@@ -626,8 +626,9 @@ function drawWaveSanta(R) {          // atrás da esteira, contente
   const t = time - waveT, up = Math.sin(clamp((t - .25) / .6, 0, 1) * Math.PI / 2), out = santaOut(); if (t < .25) return;
   const cx = sackX() + out.dx, bob = tied && !calm.matches ? Math.abs(Math.sin(time * 9)) * 3 : 0, y = Math.round(R.base - 60 * up - bob + out.dy);
   g.save(); g.beginPath(); g.rect(-8, -8, W + 16, R.base + 8); g.clip();
+  const smooth = isVec(HOHO); if (tied && smooth) noelArms(cx, y, 56, 2, s => calm.matches ? 0 : Math.sin(time * 12 + s) * 3);
   g.drawImage(HOHO, Math.round(cx - 28), y, 56, 64);
-  if (tied) for (const s of [-1, 1]) {        // braços para o alto
+  if (tied && !smooth) for (const s of [-1, 1]) {        // braços para o alto
     const ax = Math.round(cx + s * 31 - 4), ay = y + 30 + Math.round(calm.matches ? 0 : Math.sin(time * 12 + s) * 3);
     g.fillStyle = PAL[8]; g.fillRect(ax, ay, 8, 40); g.fillStyle = PAL[7]; g.fillRect(ax - 1, ay - 2, 10, 4); g.fillStyle = PAL[0]; g.fillRect(ax, ay - 10, 8, 8);
   }
@@ -925,6 +926,17 @@ const VEC_ART = [
 ];
 let vec = false, vecAsked = false, vecOk = 0, S = 1;      // S = pixels reais por unidade do jogo (1 no modo PIX)
 try { vec = localStorage.getItem('hat-mode') === 'vec'; } catch {}
+const isVec = sprite => vec && !!sprite.vec;
+Object.defineProperty(CAST[2], 'sit', {get: () => isVec(CAST[2].img) ? 5 : 0});      // no desenho vetorial, o gorro do coelho veste as orelhas
+function limb(c, x1, y1, x2, y2, th) {       // braço arredondado com contorno, para combinar com os desenhos vetoriais
+  g.lineCap = 'round'; for (const [col, w] of [[PAL[1], th + 1.6], [PAL[c] || c, th]]) { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2 + .01, y2); g.stroke(); }
+}
+function noelArms(cx, y, w, k, swing) {      // atrás do corpo, saindo dos ombros
+  for (const s of [-1, 1]) {
+    const x = cx + s * (w / 2 + .6 * k), top = y + 16 * k + swing(s);
+    limb('8', cx + s * (w / 2 - 3.5 * k), y + 27 * k, x, top + 2 * k, 4.6 * k); limb('5', x, top - 2.6 * k, x, top - 2.6 * k, 4.6 * k); limb('7', x - 1.8 * k, top + .6 * k, x + 1.8 * k, top + .6 * k, 1.8 * k);
+  }
+}
 const rawDraw = g.drawImage.bind(g);
 g.drawImage = (im, x, y, w = im.width, h = im.height) => {      // troca o sprite pelo SVG quando houver
   if (!vec || !im.vec) return rawDraw(im, x, y, w, h);
@@ -1098,6 +1110,13 @@ function drawElf(R) {      // o jogador: aperta o botão da garra e puxa a alava
   const lx = pull ? -5 : 3; g.fillStyle = PAL[7];
   for (let i = 0; i < 8; i++) g.fillRect(px + 7 + Math.round(lx * i / 8), f - 14 - i, 2, 1);
   g.fillStyle = PAL.a; g.fillRect(px + 6 + lx, f - 24, 4, 4);
+  if (isVec(ELF)) {
+    const up = toss || scared || yay, raise = d => { limb('3', x + d * 7, y + 27, x + d * 13, y + 15, 3.6); limb('f', x + d * 13.6, y + 11.5, x + d * 13.6, y + 11.5, 3.6); };
+    if (up) { raise(-1); raise(1); } else { limb('3', x - 7, y + 26, x - 11, y + 32, 3.6); limb('f', x - 12, y + 35, x - 12, y + 35, 3.4); }
+    g.drawImage(ELF, x - 16, y, 32, 40);
+    if (!up) { const hx = press ? x + 29 : x + (pull ? 16 : 19), hy = press ? y + 30 : y + 25; limb('3', x + 7, y + 27, hx - 3, hy, 3.6); limb('f', hx, hy, hx, hy, 3.8); }
+    return;
+  }
   g.drawImage(ELF, x - 16, y, 32, 40);
   const arm = (d, up) => {
     g.fillStyle = PAL[3]; g.fillRect(x + (d < 0 ? -14 : 10), up ? y + 14 : y + 26, 4, up ? 14 : 8);
@@ -1118,9 +1137,10 @@ function drawBoss(R) {     // Papai Noel vem lá do fundo, por trás da esteira,
   const cx = Math.round(W / 2 - clamp((clawX - W / 2) * 2, -1, 1) * (wide ? 30 : 9)) + rage + Math.round(step * 5 * near), y = Math.round(R.base - (h - (wide ? 0 : k * 3)) * rise * (1 - sink) - Math.abs(step) * 3 * rise);
   g.save(); g.beginPath(); g.rect(-8, -8, W + 16, R.base + 8); g.clip();          // a esteira esconde o que está abaixo dela
   if (state === 'over' && d >= 1 && !landedBoss) { landedBoss = true; if (!calm.matches) shake = .35; tone(90, .35, 'square', .1, 35); }
+  const smooth = isVec(NOEL); if (smooth) noelArms(cx, y, w, k, s => calm.matches ? 0 : Math.sin(time * 16 + s) * k);
   g.drawImage(NOEL, Math.round(cx - w / 2), y, w, h);
   const box = (c, x, y, w, h) => { const X = Math.round(x), Y = Math.round(y); g.fillStyle = PAL[c]; g.fillRect(X, Y, Math.round(x + w) - X, Math.round(y + h) - Y); };
-  for (const s of [-1, 1]) {       // punhos no ar
+  if (!smooth) for (const s of [-1, 1]) {       // punhos no ar
     const up = calm.matches ? 0 : Math.sin(time * 16 + s) * k, ax = cx + s * (w / 2 + 2 * k) - 2 * k, ay = y + 17 * k + up;
     box(8, ax, ay, 4 * k, y + 29 * k - ay); box(7, ax - k / 3, ay - k, 4.67 * k, 2 * k); box(0, ax, ay - 5 * k, 4 * k, 4 * k);
   }

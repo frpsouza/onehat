@@ -1,5 +1,25 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="160" height="170" viewBox="0 0 160 170">
-<g stroke="#1d2b53" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round">
-<path fill="#29adff" d="M51 68C29 54 25 20 40 6Q49-2 58 8Q76 31 70 68Z"/><path fill="#29adff" d="M109 68C131 54 135 20 120 6Q111-2 102 8Q84 31 90 68Z"/><path fill="#ff77a8" stroke="none" d="M48 15Q59 30 58 51Q44 43 44 25Q44 17 48 15Z"/><path fill="#ff77a8" stroke="none" d="M112 15Q101 30 102 51Q116 43 116 25Q116 17 112 15Z"/><path fill="#29adff" d="M80 101Q118 101 125 136Q145 151 132 161Q118 167 106 161L99 167.6H61L54 161Q42 167 28 161Q15 151 35 136Q42 101 80 101Z"/><ellipse fill="#fff1e8" cx="80" cy="139" rx="24" ry="24"/><path fill="#83769c" stroke="none" d="M112 119Q123 128 122 149L116 161Q132 164 134 153Q132 141 123 137Z"/><path fill="#29adff" d="M80 50C108 50 132 67 132 93C132 119 112 130 80 130C48 130 28 119 28 93C28 67 52 50 80 50Z"/><path fill="#83769c" stroke="none" d="M121 77Q137 105 113 120Q100 130 73 127Q110 123 117 109Q122 96 121 77Z"/><ellipse fill="#fff1e8" stroke="none" cx="69" cy="110" rx="19" ry="12"/><ellipse fill="#fff1e8" stroke="none" cx="91" cy="110" rx="19" ry="12"/><rect fill="#1d2b53" stroke="none" x="53" y="80" width="10" height="16" rx="5.0"/><rect fill="#1d2b53" stroke="none" x="97" y="80" width="10" height="16" rx="5.0"/><circle fill="#fff1e8" stroke="none" cx="56" cy="83" r="1.9"/><circle fill="#fff1e8" stroke="none" cx="100" cy="83" r="1.9"/><ellipse fill="#ff77a8" stroke="none" cx="47" cy="102" rx="7" ry="4"/><ellipse fill="#ff77a8" stroke="none" cx="113" cy="102" rx="7" ry="4"/><path fill="#ff77a8" d="M73 101Q80 97 87 101Q87 106 80 110Q73 106 73 101Z"/><path fill="none" stroke="#1d2b53" d="M80 110V114M72 115Q80 122 88 115" stroke-width="3.6"/><path fill="#29adff" d="M65 147Q59 157 62 167.6H44Q33 167.6 36 158Q40 151 49 149Z"/><path fill="#29adff" d="M95 147Q101 157 98 167.6H116Q127 167.6 124 158Q120 151 111 149Z"/>
-</g>
+  <g stroke="none" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round">
+    <path fill="#29adff" d="M51 68C29 54 25 20 40 6Q49-2 58 8Q76 31 70 68Z" stroke="#29adff" />
+    <path fill="#29adff" d="M109 68C131 54 135 20 120 6Q111-2 102 8Q84 31 90 68Z" stroke="#29adff" />
+    <path fill="#ff77a8" stroke="none" d="M48 15Q59 30 58 51Q44 43 44 25Q44 17 48 15Z" />
+    <path fill="#ff77a8" stroke="none" d="M112 15Q101 30 102 51Q116 43 116 25Q116 17 112 15Z" />
+    <path fill="#29adff" d="M80 101Q118 101 125 136Q145 151 132 161Q118 167 106 161L99 167.6H61L54 161Q42 167 28 161Q15 151 35 136Q42 101 80 101Z" stroke="#29adff" />
+    <ellipse fill="#fff1e8" cx="80" cy="139" rx="24" ry="24" stroke="#fff1e8" />
+    <path fill="#83769c" stroke="none" d="M112 119Q123 128 122 149L116 161Q132 164 134 153Q132 141 123 137Z" />
+    <path fill="#29adff" d="M80 50C108 50 132 67 132 93C132 119 112 130 80 130C48 130 28 119 28 93C28 67 52 50 80 50Z" stroke="#29adff" />
+    <path fill="#83769c" stroke="none" d="M121 77Q137 105 113 120Q100 130 73 127Q110 123 117 109Q122 96 121 77Z" />
+    <ellipse fill="#fff1e8" stroke="none" cx="69" cy="110" rx="19" ry="12" />
+    <ellipse fill="#fff1e8" stroke="none" cx="91" cy="110" rx="19" ry="12" />
+    <rect fill="#1d2b53" stroke="none" x="53" y="80" width="10" height="16" rx="5.0" />
+    <rect fill="#1d2b53" stroke="none" x="97" y="80" width="10" height="16" rx="5.0" />
+    <circle fill="#fff1e8" stroke="none" cx="56" cy="83" r="1.9" />
+    <circle fill="#fff1e8" stroke="none" cx="100" cy="83" r="1.9" />
+    <ellipse fill="#ff77a8" stroke="none" cx="47" cy="102" rx="7" ry="4" />
+    <ellipse fill="#ff77a8" stroke="none" cx="113" cy="102" rx="7" ry="4" />
+    <path fill="#ff77a8" d="M73 101Q80 97 87 101Q87 106 80 110Q73 106 73 101Z" stroke="#ff77a8" />
+    <path fill="none" stroke="#1d2b53" d="M80 110V114M72 115Q80 122 88 115" stroke-width="3.6" />
+    <path fill="#29adff" d="M65 147Q59 157 62 167.6H44Q33 167.6 36 158Q40 151 49 149Z" stroke="#29adff" />
+    <path fill="#29adff" d="M95 147Q101 157 98 167.6H116Q127 167.6 124 158Q120 151 111 149Z" stroke="#29adff" />
+  </g>
 </svg>

@@ -39,7 +39,7 @@ canvas.vec{image-rendering:auto}
 <script>
 'use strict';
 // ---------- Ajustes de jogo ----------
-const VERSION = 'V35';                                      // aparece na abertura; aumentar a cada publicação
+const VERSION = 'V36';                                      // aparece na abertura; aumentar a cada publicação
 const HAT_CHANCE = 0.42;                                   // chance de já vir de chapéu
 const timeLimit = s => Math.max(0.8, 4 * 0.96 ** s);       // segundos que o carrossel leva por personagem
 const TICKS = 4;                                           // tic-tacs por personagem
@@ -124,9 +124,32 @@ const MARK = {'\u0301':[1,2], '\u0300':[4,2], '\u0302':[2,5], '\u0303':[3,6]};
 const cv = document.getElementById('c'), g = cv.getContext('2d');
 const live = document.getElementById('live');
 let W = 128, H = 180;
-const textW = (s, k = 1) => (s.length * 4 - 1) * k;
+// Modo VEC: Fredoka (fonts/fredoka.woff2, licença OFL). Pesos: 700 títulos, placar e faixas; 600 instruções; 500 textos de apoio
+const CAP = .7;                                    // altura das maiúsculas da Fredoka em relação ao corpo; ajustada ao carregar
+let fredoka = false, fredokaAsked = false;
+const smoothText = () => vec && fredoka;
+function loadFredoka() {
+  if (fredokaAsked || !window.FontFace) return; fredokaAsked = true;
+  new FontFace('Fredoka', "url(fonts/fredoka.woff2) format('woff2')", {weight: '300 700'}).load().then(f => { document.fonts.add(f); fredoka = true; }, () => { fredokaAsked = false; });      // sem a fonte, segue a de pixels
+}
+const weightOf = (col, k) => k >= 2 ? 700 : col === 'd' || col === '6' ? 500 : 600;
+const widths = new Map();
+function measure(s, wt) {                           // largura num corpo de 100, guardada para não medir a cada quadro
+  const key = wt + s; let w = widths.get(key);
+  if (w === undefined) { if (widths.size > 900) widths.clear(); g.save(); g.font = `${wt} 100px Fredoka`; w = g.measureText(s).width; g.restore(); widths.set(key, w); }
+  return w;
+}
+const bodySize = k => (k === 1 ? 5.4 : 5.2 * k) / CAP;
+const textW = (s, k = 1) => smoothText() ? measure(s.toUpperCase(), k >= 2 ? 700 : 600) * bodySize(k) / 100 : (s.length * 4 - 1) * k;
+function vText(s, x, y, col, k) {
+  s = s.toUpperCase(); const wt = weightOf(col, k), one = s.length === 1 && k > 1; let size = bodySize(k), w = measure(s, wt) * size / 100;
+  const max = one ? [0, 0, 6.2, 4.2, 4.8][k] * k : W - 5; if (w > max) { size *= max / w; w = max; }      // letra de tecla ou linha comprida: encolhe para caber
+  if (one) x += (3 * k - w) / 2; else x += (textW(s, k) - w) / 2;                    // mantém o centro que o jogo calculou
+  g.font = `${wt} ${size}px Fredoka`; g.textBaseline = 'alphabetic'; g.textAlign = 'left'; g.fillStyle = PAL[col] || col; g.fillText(s, x, y + 5 * k + (k === 1 ? .2 : .1 * k));
+}
 function bits(b, x, y, k) { for (let i = 0; i < 3; i++) if (b & (4 >> i)) g.fillRect(x + i * k, y, k, k); }
 function text(s, x, y, col, k = 1) {
+  if (smoothText()) return vText(s, x, y, col, k);
   g.fillStyle = PAL[col]; x = Math.round(x); y = Math.round(y);
   for (const ch of s.toUpperCase()) {
     const [base, m] = ch.normalize('NFD');
@@ -138,7 +161,7 @@ function text(s, x, y, col, k = 1) {
   }
 }
 const center = (s, y, col, k = 1) => text(s, W / 2 - textW(s, k) / 2, y, col, k);
-function shadow(s, y, col, k) { center(s, y + k, '2', k); center(s, y, col, k); }
+function shadow(s, y, col, k) { center(s, y + (smoothText() ? k * .6 : k), '2', k); center(s, y, col, k); }
 
 // ---------- Som ----------
 let ac = null, sound = true;
@@ -542,6 +565,7 @@ function updateDemo(dt) {
   fill();
 }
 function drawArrow(x, y, dx, dy, c) {      // seta 7x7 centrada em x, y
+  if (vec) { const p = (a, b) => dx ? [x + .5 + a * dx, y + .5 + b] : [x + .5 + b, y + .5 + a * dy]; return poly(g, [p(3.6, 0), p(-.1, -3.5), p(-.1, -1.2), p(-3.4, -1.2), p(-3.4, 1.2), p(-.1, 1.2), p(-.1, 3.5)], c); }
   g.fillStyle = PAL[c];
   for (let i = 0; i < 4; i++) dx ? g.fillRect(x + dx * (3 - i), y - i, 1, 1 + i * 2) : g.fillRect(x - i, y + dy * (3 - i), 1 + i * 2, 1);
   dx ? g.fillRect(x - (dx > 0 ? 3 : 0), y - 1, 4, 3) : g.fillRect(x - 1, y - (dy > 0 ? 3 : 0), 3, 4);
@@ -550,7 +574,7 @@ function drawDemo(R, low) {
   const d = demoStep(demoN), t = time - demoAt, span = d.fast ? .3 : .5, f = clamp((t - d.at + span) / span, 0, 1);
   center(d.say[0], low + 13, d.bad ? '8' : 'e'); center(!usedTouch && d.say[2] || d.say[1], low + 23, '7');
   if (d.fast) for (let i = 0; i < 3; i++) for (const s of [-1, 1]) if ((Math.floor(time * 10) + i) % 3) g.drawImage(BOLT, Math.round(W / 2 + s * (36 + i * 7)) - 2, low + 16);
-  if (time % 1 < .7) { g.fillStyle = PAL[8]; const x = Math.round(W / 2 + 37); g.fillRect(x, low - 2, 21, 9); text('DEMO', x + 3, low, '7'); }
+  if (time % 1 < .7) { g.fillStyle = PAL[8]; const w = textW('DEMO') + 6, x = smoothText() ? Math.min(W - w - 2, W / 2 + textW('TOQUE PARA JOGAR') / 2 + 4) : Math.round(W / 2 + 37); if (vec) rr(g, x, low - 2, w, 9.4, 2, '8'); else g.fillRect(x, low - 2, w, 9); text('DEMO', x + 3, low, '7'); }
   if (d.part && t > d.at - span && t < d.at + .75) {        // mostra qual controle o elfo usa e o que ele aciona
     const lever = d.part === 'ALAVANCA', px = Math.round(R.ex) + 22, tx = px + (lever && !R.under ? 19 : 24), ty = R.ef - (lever ? 28 : 13), w = textW(d.part) + 6, lit = Math.floor(time * 8) % 2;
     g.fillStyle = PAL.a; g.fillRect(tx - 1, ty - 1, w + 2, 11); g.fillStyle = PAL[0]; g.fillRect(tx, ty, w, 9); text(d.part, tx + 3, ty + 2, lit ? 'a' : '7');
@@ -879,7 +903,7 @@ function drawNaming() {
     g.fillStyle = PAL[ok && !on ? 1 : k === '<' ? 2 : 1]; g.fillRect(x, y + 2, KW - 2, KH - 3);
     g.fillStyle = PAL[face]; g.fillRect(x, y + down, KW - 2, KH - 4);
     if (k === '<') { g.fillStyle = PAL[7]; g.fillRect(x + 5, y + 5 + down, 7, 2); for (let j = 0; j < 4; j++) g.fillRect(x + 3 + j, y + 5 - j + down, 1, 2 + j * 2); }
-    else if (ok) text(k, x + 4, y + 4 + down, on ? (blink ? '0' : '7') : '6');
+    else if (ok) text(k, smoothText() ? x + (KW - 2 - textW(k)) / 2 : x + 4, y + 4 + down, on ? (blink ? '0' : '7') : '6');
     else text(k, x + 5, y + 1 + down, '7', 2);
   });
 }
@@ -965,6 +989,7 @@ function raster(sprite) {  // SVG já na resolução da tela, com folga para que
   try { c.getContext('2d').drawImage(sprite.svg, 0, 0, c.width, c.height); sprite.vec = c; } catch { sprite.vec = null; }
 }
 function loadVec() {
+  loadFredoka();
   if (vecAsked) return; vecAsked = true;
   for (const [name, sprite] of VEC_ART) { const im = new Image(); im.onload = () => { sprite.svg = im; raster(sprite); vecOk++; }; im.src = `art/${name}.svg?${VERSION}`; }
 }
@@ -985,6 +1010,7 @@ const glow = (q, x, y, r, rgb, a) => { const f = q.createRadialGradient(x, y, 0,
 // marcas usadas como sprite: visto, xis e raio
 CHECK.paint = q => { for (const [c, w] of [['0', 3.6], ['b', 2]]) { q.beginPath(); q.moveTo(1.9, 5.2); q.lineTo(4.4, 7.2); q.lineTo(9.3, 1.8); paintOn(q, null, c, w); } };
 CROSS.paint = q => { for (const [c, w] of [['0', 3.4], ['8', 2]]) { q.beginPath(); q.moveTo(1.8, 1.8); q.lineTo(7.2, 7.2); q.moveTo(7.2, 1.8); q.lineTo(1.8, 7.2); paintOn(q, null, c, w); } };
+SKULL.paint = q => { cc(q, 2.5, 2.1, 2.2, '1'); rr(q, 1.2, 3.2, 2.6, 2.5, .6, '1'); for (const x of [1.6, 3.4]) cc(q, x, 2.3, .6, '7'); for (const x of [2, 3]) curve(q, [x, 4.7, x, 5.7], '7', .35); };
 BOLT.paint = q => poly(q, [[3.6, 0], [.3, 3.8], [2.2, 3.9], [1.1, 7], [4.8, 2.9], [2.9, 2.8]], 'a');
 function vGift(q, x, y, w, h, a, b) {
   const m = x + w / 2; rr(q, x, y - h, w, h, 1.4, a, INK, .8); q.save(); rr(q, x, y - h, w, h, 1.4); q.clip(); q.fillStyle = 'rgba(29,43,83,.22)'; q.fillRect(x + w * .74, y - h, w, h); q.fillStyle = PAL[b]; q.fillRect(m - 1.3, y - h, 2.6, h); q.fillRect(x, y - h + 3, w, 2); q.restore();
@@ -1108,12 +1134,6 @@ modeBtn.addEventListener('click', () => { wake(); modeT = time; setMode(!vec); t
 let modeT = -9;
 const canSwitch = () => !naming();                        // só some enquanto se digita o nome
 const onSwitch = e => { const b = modeBtn.getBoundingClientRect(); return canSwitch() && e.clientX <= b.right && e.clientY >= b.top; };
-// letras da chave no modo VEC, em traços, numa caixa de 3 x 4
-const GLYPH = {P: [[0, 4, 0, 0, 1.7, 0, 2.6, .5, 2.6, 1.4, 1.7, 2.1, 0, 2.1]], I: [[.6, 0, .6, 4]], X: [[0, 0, 2.7, 4], [2.7, 0, 0, 4]], V: [[0, 0, 1.4, 4, 2.8, 0]], E: [[2.4, 0, 0, 0, 0, 4, 2.4, 4], [0, 2, 2, 2]], C: [[2.7, .5, 2, 0, .9, 0, 0, 1, 0, 3, .9, 4, 2, 4, 2.7, 3.5]]};
-function word(s, cx, y, c) {
-  const w = {I: 1.2}, adv = ch => (w[ch] || 2.7) + 1.5; let x = cx - ([...s].reduce((a, ch) => a + adv(ch), 0) - 1.5) / 2;
-  for (const ch of s) { for (const l of GLYPH[ch]) { g.beginPath(); for (let i = 0; i < l.length; i += 2) g.lineTo(x + l[i], y + l[i + 1]); paintOn(g, null, c, 1.15); } x += adv(ch); }
-}
 function drawSwitch() {    // chave no canto de baixo
   g.setTransform(S, 0, 0, S, 0, 0);
   const y = H - 11, x = 3;
@@ -1121,7 +1141,7 @@ function drawSwitch() {    // chave no canto de baixo
     const f = calm.matches ? 1 : clamp((time - modeT) / .16, 0, 1), kx = x + 18 * f * (2 - f);
     rr(g, x, y + .9, 36, 9, 4.5, 'rgba(0,0,0,.35)'); rr(g, x, y, 36, 9, 4.5, '#3b4f8c'); g.save(); rr(g, x, y, 36, 9, 4.5); g.clip(); poly(g, [[x, y + 9], [x, y + 5.6], [x + 12, y + 4.4], [x + 36, y + 6], [x + 36, y + 9]], '#2d3d72'); g.restore();
     rr(g, kx + .7, y + .7, 16.6, 7.6, 3.8, 'c'); g.save(); rr(g, kx + .7, y + .7, 16.6, 7.6, 3.8); g.clip(); poly(g, [[kx, y + 9], [kx, y + 6.4], [kx + 7, y + 5.2], [kx + 18, y + 6.6], [kx + 18, y + 9]], '#1a86d6'); poly(g, [[kx, y], [kx + 10, y], [kx + 6, y + 2.2], [kx, y + 3]], '#7fd0ff'); g.restore();
-    word('PIX', x + 9.4, y + 2.5, '#a9b7e6'); word('VEC', x + 26.8, y + 2.5, '7');
+    text('PIX', x + 9.4 - textW('PIX') / 2, y + 2, '#a9b7e6'); text('VEC', x + 26.8 - textW('VEC') / 2, y + 2, '7');
   } else {
     g.fillStyle = PAL[7]; g.fillRect(x - 1, y - 1, 38, 11); g.fillStyle = PAL[0]; g.fillRect(x, y, 36, 9);
     g.fillStyle = PAL.b; g.fillRect(x, y, 18, 9); text('PIX', x + 4, y + 2, '0'); text('VEC', x + 22, y + 2, '5');
@@ -1392,9 +1412,10 @@ const SONGS = ['TODO MUNDO GANHA CHAPÉU', 'SE JÁ TEM NÃO PRECISA MAIS', 'UM C
 function karaoke(y) {      // bolinha pulando na letra, no ritmo da música
   const line = SONGS[Math.floor(beat / 8) % SONGS.length], words = line.split(' ');
   const f = beat % 8 / 8 * words.length, n = Math.floor(f), fr = f - n;
-  let x = Math.round(W / 2 - textW(line) / 2);
+  const space = smoothText() ? 2.4 : 5, all = smoothText() ? words.reduce((a, w) => a + textW(w) + space, -space) : textW(line);
+  let x = smoothText() ? W / 2 - all / 2 : Math.round(W / 2 - all / 2);
   const mid = [];
-  words.forEach((w, i) => { text(w, x, y, i <= n ? 'a' : 'd'); mid.push(x + textW(w) / 2); x += textW(w) + 5; });
+  words.forEach((w, i) => { text(w, x, y, i <= n ? 'a' : 'd'); mid.push(x + textW(w) / 2); x += textW(w) + space; });
   const bx = mid[n] + ((mid[n + 1] ?? mid[n]) - mid[n]) * fr, by = y - 8 - Math.sin(fr * Math.PI) * 6;
   if (vec) return cc(g, bx, by, 2.5, '7');
   g.fillStyle = PAL[7]; const X = Math.round(bx), Y = Math.round(by);

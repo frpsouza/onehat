@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="150" viewBox="0 0 220 150">
+<g stroke="#1d2b53" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round">
+<path fill="#ab5236" d="M3 5Q110 20 217 5Q205 20 203 37Q219 78 216 113Q211 147.6 179 147.6H41Q9 147.6 4 113Q1 78 17 37Q15 20 3 5Z"/><path fill="#7e2553" stroke="none" d="M175 15Q185 31 183 43Q201 87 194 116Q187 139 155 145H179Q209 145 213 113Q216 81 200 37L209 11Z"/><path fill="none" stroke="#5f574f" d="M15 19Q110 31 205 19" stroke-width="5"/><path fill="#ffec27" d="M110.00 47.00 L119.99 72.25 L147.09 73.95 L126.17 91.25 L132.92 117.55 L110.00 103.00 L87.08 117.55 L93.83 91.25 L72.91 73.95 L100.01 72.25Z"/><path fill="#ffa300" stroke="none" d="M117 64L128 81L145 84L125 98L132 116L110 103L92 116L109 95Z"/><path fill="none" stroke="#5f574f" d="M31 55Q19 80 28 113M189 86Q193 107 184 123" stroke-width="4"/>
+</g>
+</svg>

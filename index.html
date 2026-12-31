@@ -28,13 +28,13 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:pi
 </style>
 </head>
 <body>
-<canvas id="c" role="img" aria-label="Jogo Everybody gets a hat. Você é o elfo que cuida da esteira. Seta para o lado passa o boneco, seta para cima, para baixo ou X coloca o chapéu."></canvas>
+<canvas id="c" role="img" aria-label="Jogo Everybody gets a hat. Você é o elfo que cuida da esteira. Seta para o lado passa o boneco, seta para baixo ou X coloca um chapéu, seta para cima tira um chapéu."></canvas>
 <button id="snd" type="button" aria-label="Som" aria-pressed="true"><svg viewBox="0 0 8 8" shape-rendering="crispEdges"><path d="M0 3h2V2h1V1h1v6H3V6H2V5H0z"/><path class="on" d="M5 3h1v2H5zM7 2h1v4H7z"/></svg></button>
 <div id="live" aria-live="polite"></div>
 <script>
 'use strict';
 // ---------- Ajustes de jogo ----------
-const VERSION = 'V29';                                      // aparece na abertura; aumentar a cada publicação
+const VERSION = 'V30';                                      // aparece na abertura; aumentar a cada publicação
 const HAT_CHANCE = 0.42;                                   // chance de já vir de chapéu
 const timeLimit = s => Math.max(0.8, 4 * 0.96 ** s);       // segundos que o carrossel leva por personagem
 const TICKS = 4;                                           // tic-tacs por personagem
@@ -174,7 +174,7 @@ let beat = 0, lastStep = -1, bpm = 150, time = 0, overAt = 0, shake = 0, ticks =
 let wave = 1, done = 0, waveStart = -Infinity, waveEnd = Infinity, waveT = 0, pack = [], packed = 0, tied = false, deco = [];   // done = atendidos nesta wave; pack = quem vai para o saco
 let bonus = {t: -9, n: 0, tier: 0};      // último bônus de rapidez, para a faixa
 let times = [];           // tempo de cada swipe certo desta partida, em segundos
-let clawHat = '8', pullT = -9, emptyT = -9;      // cor do gorro na garra; quando puxou um; desde quando está vazia à espera
+let clawHat = '8', pullT = -9, faultT = -9;      // cor do gorro na garra; quando puxou um; quando a garra deu defeito
 const dropHat = () => { const c = clawHat; clawT = time; clawHat = '8'; return c; };
 let twoAt = TWO.first, oilAt = OIL.first, fastLeft = 0, fast = false, oilT = -9;      // oilAt = posição da próxima lata
 let ice = null, iceWait = 0, slowLeft = 0, slowing = false, iceT = -9, react = 0;      // ice = gelo na tela; react = tempo real desde que o boneco chegou
@@ -221,16 +221,16 @@ function person(i) {
     if (state === 'title') hat = i < index || demoStep(i).hat; else if (state === 'play' && i < index) hat = true; else if (i === 0) hat = false; else if (i === 1) hat = true;    // os dois primeiros ensinam a regra
     if (state !== 'title' && hat === runHat) { if (++runLen > 3) { hat = !hat; runLen = 1; } } else runLen = 1;
     let two = state === 'title' && i >= index && !!demoStep(i).two;
-    if (state === 'play' && i >= twoAt && i > waveStart + 1) { twoAt = i + TWO.gap[0] + Math.floor(Math.random() * (TWO.gap[1] - TWO.gap[0])); two = hat = true; }
+    if (state === 'play' && i >= twoAt && i > waveStart + 1) { twoAt = i + TWO.gap[0] + Math.floor(Math.random() * (TWO.gap[1] - TWO.gap[0])); two = hat = true; }      // chega com um chapéu só; o segundo cai por defeito da garra
     runHat = hat;
-    folk.set(i, {kind: nextKind(), hat, two, color: hat ? HAT_COLORS[Math.random() * HAT_COLORS.length | 0] : '8', put: -9, extra: -9, happy: 0, landed: true});
+    folk.set(i, {kind: nextKind(), hat, glitch: two, two: false, color: hat ? HAT_COLORS[Math.random() * HAT_COLORS.length | 0] : '8', put: -9, extra: -9, happy: 0, landed: true});
   }
   return folk.get(i);
 }
 const gap = () => clamp(Math.round(W * 0.44), 56, 90), span = () => Math.ceil(W / 2 / gap()) + 1;   // distância na fila e quantos cabem de cada lado
 function fill() { const n = span(); for (let i = Math.max(waveStart, index - n); i <= index + n + 2 && i < waveEnd; i++) person(i); for (const k of folk.keys()) if (k < index - n - 1) folk.delete(k); }
 function start() {
-  clawHat = '8'; pullT = emptyT = -9;
+  clawHat = '8'; pullT = faultT = -9;
   twoAt = twoPreview ? 4 : TWO.first; oilAt = oilPreview ? 4 : OIL.first; fast = false; fastLeft = 0; oilT = -9;
   ice = null; iceWait = 0; slowing = false; slowLeft = 0; iceT = -9; react = 0;
   times = []; bonus.t = -9; wave = 1; done = 0; pack = []; deco = []; waveStart = -Infinity; waveEnd = waveSize(1);
@@ -278,6 +278,7 @@ function cheer(p) {        // acertou o swipe: visto verde, estrelas, luzes da e
 }
 function next(why = 'FICOU SEM CHAPÉU!') {
   if (!person(index).hat) return lose(why);
+  if (why === 'FICOU SEM CHAPÉU!' && justFell(person(index))) return;      // o chapéu extra acabou de cair: não vale o reflexo
   if (person(index).two) return lose('SAIU COM DOIS CHAPÉUS!');
   const p = person(index); if (!p.happy && !p.can) p.happy = time;     // de chapéu, sai pulando
   const byHand = why === 'FICOU SEM CHAPÉU!';
@@ -492,11 +493,11 @@ function drawSleigh() {
 // at = instante do gesto; go = quando a fila anda; end = fim do passo; dir = sentido da mãozinha
 // pts = pontos que saltam ao lado do boneco; o ciclo inteiro tem de caber em 15 segundos
 const DEMO = [
-  {hat: false, at: 1.5, go: 2.4, end: 2.5, dir: 1, pts: PT_HAT, part: 'BOTÃO', say: ['SEM CHAPÉU: SOLTE A GARRA', 'DESLIZE P/ CIMA OU BAIXO', 'SETA P/ BAIXO OU X']},
+  {hat: false, at: 1.5, go: 2.4, end: 2.5, dir: 1, pts: PT_HAT, part: 'BOTÃO', say: ['SEM CHAPÉU: SOLTE A GARRA', 'DESLIZE PARA BAIXO', 'SETA P/ BAIXO OU X']},
   {hat: true, at: 1.5, go: 1.5, end: 2.5, dir: 1, pts: PT_SWIPE, part: 'ALAVANCA', say: ['COM CHAPÉU: AVANCE A ESTEIRA', 'DESLIZE PARA O LADO', 'SETA PARA O LADO']},
   {hat: true, at: 1.3, go: 1.3, end: 2, auto: true, pts: PT_AUTO, say: ['COM CHAPÉU, SEM FAZER NADA', 'SAI SOZINHO E VALE MENOS']},
-  {hat: false, at: .4, go: 1.4, end: 1.5, dir: -1, fast: true, pts: PT_HAT, plus: FAST[0][1], part: 'BOTÃO', say: ['FOI RÁPIDO?', `BÔNUS DE ATÉ +${FAST[0][1]}`]},
-  {hat: true, two: true, at: 1.3, go: 1.9, end: 2.1, dir: -1, pts: PT_PULL, part: 'BOTÃO', say: ['DOIS CHAPÉUS: TIRE UM', 'PUXE PARA CIMA', 'SETA PARA CIMA']},
+  {hat: false, at: .4, go: 1.4, end: 1.5, dir: 1, fast: true, pts: PT_HAT, plus: FAST[0][1], part: 'BOTÃO', say: ['FOI RÁPIDO?', `BÔNUS DE ATÉ +${FAST[0][1]}`]},
+  {hat: true, two: true, at: 1.3, go: 1.9, end: 2.1, dir: -1, pts: PT_PULL, part: 'BOTÃO', say: ['DEFEITO! CAIU UM A MAIS', 'PUXE PARA CIMA', 'SETA PARA CIMA']},
 ];
 // cada demo termina com um dos erros, alternando: chapéu sobre chapéu numa, passar sem chapéu na outra
 const MISTAKES = [
@@ -513,6 +514,7 @@ const bossSink = () => state === 'title' ? clamp((time - demoAt - demoStep(demoN
 function updateDemo(dt) {
   if (time - demoAt >= demoStep(demoN).end) { demoAt += demoStep(demoN).end; demoN++; demoDid = false; }
   const d = demoStep(demoN), t = time - demoAt, p = person(demoN);
+  if (p.glitch && t >= .3) malfunction(p);
   if (!demoDid && t >= d.at) {
     demoDid = true; if (!d.miss && !d.auto) elfT = time;
     if (d.miss) p.cry = p.bad = time;
@@ -757,8 +759,22 @@ function drawSlowBar(low) {          // quanto falta para descongelar
   g.fillStyle = PAL[hot ? '8' : 'c']; g.fillRect(x, y, Math.round(w * slowLeft / ICE.slow), 5); g.fillStyle = PAL[7]; g.fillRect(x, y, Math.round(w * slowLeft / ICE.slow), 1);
 }
 const twoPreview = new URLSearchParams(location.search).has('dois');      // ?dois traz um boneco de dois chapéus logo no começo
+const FAULT_AT = .22, FALL = .24;                          // o defeito acontece logo que o boneco chega; tempo de queda
+const justFell = p => !!p.drop && time - p.drop < FALL + .2, faulting = p => p.glitch && react >= FAULT_AT || !!p.drop && time - p.drop < FALL;
+function malfunction(p) {  // a garra falha e solta um chapéu em quem já tinha
+  p.glitch = false; p.two = true; p.drop = faultT = time; p.topColor = dropHat(); p.fx = clawX;
+  if (p.topColor === p.color) p.color = p.color === '8' ? 'b' : '8';
+  if (!calm.matches) { shake = state === 'play' ? .25 : 0; for (let i = 0; i < 22; i++) bits2.push({x: clawX, y: ring().base - 84, vx: (Math.random() - .5) * 150, vy: -50 + Math.random() * 90, life: .45, c: 'a97'[i % 3]}); }
+  if (state !== 'play') return;
+  for (let i = 0; i < 4; i++) tone(i % 2 ? 95 : 140, .07, 'sawtooth', .09, 60, i * .06);
+  live.textContent = 'Defeito! A garra soltou um chapéu a mais. Para cima tira um.';
+}
+function takeOff(p) {      // para cima em quem tem um chapéu só: tira, e o boneco fica sem
+  p.hat = false; p.off = pullT = time; p.offColor = clawHat = p.color; clawT = -9;
+  tone(420, .16, 'square', .045, 1100);
+}
 function pullHat(p) {      // a garra puxa o chapéu que sobra
-  p.two = false; p.pull = pullT = time; clawT = emptyT = -9; clawHat = p.color === '8' ? 'c' : '8';      // a garra fica com o chapéu que tirou
+  p.two = false; p.pull = pullT = time; clawT = -9; clawHat = p.topColor;      // a garra fica com o chapéu que tirou
   tone(420, .16, 'square', .045, 1300); tone(1568, .1, 'square', .04, 0, .12);
   if (!calm.matches) for (let i = 0; i < 16; i++) bits2.push({x: lineX((state === 'title' ? demoN : index) - pos), y: ring().base - 56, vx: (Math.random() - .5) * 90, vy: -20 - Math.random() * 70, life: .5, c: 'a7e'[i % 3]});
 }
@@ -771,7 +787,7 @@ function drawPullHint(R, x) {        // setas subindo ao lado de quem tem dois c
 }
 function giveHat() {
   const p = person(index);
-  if (p.pull) return;
+  if (p.pull || justFell(p)) return;
   if (!p.landed) return;      // o gorro ainda está no ar
   if (p.can) { if (!p.oil) takeOil(p); return; }
   if (p.two) return lose('JÁ TINHA DOIS CHAPÉUS!');      // garra vazia: não há o que soltar
@@ -786,7 +802,14 @@ function act(kind) {       // 'next' | 'hat' | 'go'
   if (kind === 'up' && state === 'play' && person(index).two) {      // dois chapéus: para cima puxa um
     const p = person(index); elfT = time; elfK = 'hat'; pullHat(p); earn(PT_PULL); quick(); cheer(p); return;
   }
-  if (kind === 'up') { if (state === 'play' && ice) { elfT = time; elfK = 'up'; return takeIce(); } kind = 'hat'; }      // com gelo na tela, para cima pega o gelo
+  if (kind === 'up') { if (state === 'play' && ice) { elfT = time; elfK = 'up'; return takeIce(); }      // com gelo na tela, para cima pega o gelo
+    if (state === 'play') {                                     // para cima só tira chapéu; na lata, aperta o óleo
+      const p = person(index); elfT = time; elfK = 'hat';
+      if (p.can) return giveHat();
+      if (p.hat && p.landed && p.put < 0 && !p.pull && !p.glitch) takeOff(p); else if (!p.hat) tone(160, .1, 'square', .05, 120);
+      return;
+    }
+    kind = 'go'; }
   if (state === 'play') { elfT = time; elfK = kind; if (kind === 'next') next(); else if (kind === 'hat') giveHat(); }
   else if (state === 'wave') { if (tied && time - waveT > partyAt() + 1 && time - waveT < leaveAt()) waveT = time - leaveAt(); }      // tocar durante a festa adianta a próxima wave
   else if (state === 'sleigh') { const t = time - sleighT; if (t > 1 && t < S_EXIT) { sleighT = time - S_EXIT; sleighEv = SLEIGH_EVENTS.length - 2; } }      // tocar pula para o final da cena
@@ -995,20 +1018,26 @@ function drawClaw(R) {     // garra no trilho: acompanha o boneco da vez e solta
   const t = time - clawT, y = R.rail;
   g.fillStyle = PAL[5]; g.fillRect(-4, y, W + 8, 3); g.fillStyle = PAL[6]; g.fillRect(-4, y, W + 8, 1);
   if (state === 'wave') return;
-  const wait = !!folk.get(index)?.two, pulling = time - pullT < .2;                          // com dois chapéus na vez, a garra espera vazia e aberta
-  if (wait && emptyT < 0) emptyT = time;
-  const open = t < .28 || wait || pulling && time - pullT < .12, empty = t < .4 || pulling || wait && time - emptyT > .15, x = Math.round(clawX);
+  const cur = folk.get(index), wait = !!cur?.two, pulling = time - pullT < .2, sick = wait || !!cur?.glitch && (state === 'play' || state === 'title' && time - demoAt > .1);      // sick = com defeito
+  const open = t < .28 || wait || pulling && time - pullT < .12, empty = t < .4 && time - pullT > .2 && clawT > pullT || pulling || wait, x = Math.round(clawX + (sick && !calm.matches && time - faultT < .7 | cur?.glitch ? Math.sin(time * 70) * 2 : 0));
   let up = t < .28 ? 0 : t < .4 ? (t - .28) / .12 : t < .55 ? 1 - (t - .4) / .15 : 0;       // sobe, pega outro gorro e desce
   if (bossT() >= 0) up = clamp((bossT() - .3) / .2, 0, 1) * (1 - bossSink());
   const hy = R.base - 76 - Math.round(up * 8), hub = hy - 9;                                 // hy = topo do gorro
   g.fillStyle = PAL[6]; g.fillRect(x - 1, y + 3, 2, Math.max(0, hub - y - 3));
   g.fillStyle = PAL[9]; g.fillRect(x - 8, y - 2, 16, 6); g.fillStyle = PAL[0]; g.fillRect(x - 6, y + 2, 3, 3); g.fillRect(x + 3, y + 2, 3, 3);
-  if (!empty) { const z = wait ? Math.max(0, 1 - (time - emptyT) / .15) : 1; g.drawImage(HATS[clawHat], Math.round(x - 10 * z), hy, Math.round(20 * z), Math.round(16 * z)); }      // recolhe o gorro que segurava
+  if (!empty) g.drawImage(HATS[clawHat], x - 10, hy, 20, 16);
   g.fillStyle = PAL[9]; g.fillRect(x - 5, hub, 10, 4); g.fillStyle = PAL.a; g.fillRect(x - 5, hub, 10, 1);
   for (const d of [-1, 1]) {
     const arm = open ? [[5, 3], [8, 6], [11, 9], [13, 12], [14, 15]] : [[5, 3], [8, 6], [10, 9], [10, 12], [9, 15], [7, 18]];
     for (const [ax, ay] of arm) { g.fillStyle = PAL[6]; g.fillRect(x + (d < 0 ? -ax - 1 : ax - 1), hub + ay, 2, 3); }
   }
+}
+function drawFault(R) {    // faíscas, fumaça e luz vermelha enquanto a garra está com defeito
+  const x = Math.round(clawX), y = R.rail, on = Math.floor(time * 7) % 2;
+  g.fillStyle = PAL[on ? '8' : '2']; g.fillRect(x - 2, y - 1, 4, 3); if (on) { g.fillStyle = 'rgba(255,0,77,.3)'; g.fillRect(x - 12, y - 5, 24, 13); }
+  if (calm.matches) return;
+  for (let i = 0; i < 4; i++) { const k = (time * .9 + i / 4) % 1, z = 2 + Math.floor(k * 4); g.fillStyle = `rgba(194,195,199,${.7 - k * .65})`; g.fillRect(Math.round(x + 6 + Math.sin(k * 5 + i) * 4), Math.round(y + 6 - k * 22), z, z); }
+  for (const d of [-1, 1]) if (Math.floor(time * 11 + d) % 3) g.drawImage(BOLT, x + d * 13 - 2, y + 9 + Math.floor(time * 11) % 3 * 3);
 }
 function drawElf(R) {      // o jogador: aperta o botão da garra e puxa a alavanca da esteira
   const t = time - elfT, scared = bossT() > .5 || state === 'play' && time - oilT < .8, fest = state === 'wave' && tied, quickYay = time - bonus.t > .2 && time - bonus.t < .63, iceYay = time - iceT < .43, yay = fest || iceYay || quickYay && !scared || elfK === 'next' && time - okT > .12 && time - okT < .55, toss = false, hold_ = state === 'title' ? .6 : .25, press = elfK === 'hat' && t < hold_, pull = elfK === 'next' && t < hold_;
@@ -1105,13 +1134,14 @@ function drawPerson(p, o, R) {
     const t = time - p.bad, k = t < .1 ? 1 + t * 20 : t < .18 ? 3 : 2;
     g.drawImage(CROSS, Math.round(clamp(x + 24, 12, W - 12) - 4.5 * k + (t < .4 && !calm.matches ? Math.sin(time * 50) * 2 : 0)), Math.round(R.base - 40 - 4.5 * k), 9 * k, 9 * k);
   }
-  const top2 = p.color === '8' ? 'c' : '8';
-  if (p.two) hatAt(-9, top2, 5);
+  const top2 = p.topColor;
+  if (p.two) hatAt(p.drop, top2, 5);
+  if (p.off && time - p.off < .2) { const im = HATS[p.offColor], k = clamp((time - p.off) / .2, 0, 1), from = T + sit * s - im.height * s; g.drawImage(im, Math.round(x + (clawX - x) * k - 10), Math.round(from + (R.base - 76 - from) * k), 20, 16); }
   if (p.pull && time - p.pull < .2) {                     // chapéu subindo até a garra
     const im = HATS[top2], k = clamp((time - p.pull) / .2, 0, 1), from = T + sit * s - im.height * s - 5 * s;
     g.drawImage(im, Math.round(x + (clawX - x) * k - 10), Math.round(from + (R.base - 76 - from) * k), 20, 16);
   }
-  if (p.two && state === 'play' && p === folk.get(index)) drawPullHint(R, x);
+  if (p.two && !justFell(p) && state === 'play' && p === folk.get(index)) drawPullHint(R, x);
   if (p.extra > 0) hatAt(p.extra, p.extraColor || '8', 5);
 }
 const SONGS = ['TODO MUNDO GANHA CHAPÉU', 'SE JÁ TEM NÃO PRECISA MAIS', 'UM CHAPÉU PRA CADA UM', 'PASSA A FILA SEM PARAR'];
@@ -1142,7 +1172,7 @@ function draw() {
   if (state === 'wave') drawPack(R);
   for (const b of bits2) { if (b.img) { g.drawImage(b.img, Math.round(b.x - 3), Math.round(b.y - 3)); continue; } g.fillStyle = PAL[b.c]; g.fillRect(Math.round(b.x), Math.round(b.y), 2, 2); }
 
-  if (bossT() < 0) drawClaw(R);
+  if (bossT() < 0) { drawClaw(R); if (folk.get(index)?.two && state !== 'over') drawFault(R); }
   const top = R.top, low = R.tx;
   if (state === 'title') {
     const big = (s, x, y, c, plate) => { x -= textW(s, 2) / 2; if (plate) { g.fillStyle = PAL[0]; g.fillRect(Math.round(x) - 5, y - 4, textW(s, 2) + 10, 20); g.fillStyle = PAL.a; g.fillRect(Math.round(x) - 5, y - 4, textW(s, 2) + 10, 1); g.fillRect(Math.round(x) - 5, y + 15, textW(s, 2) + 10, 1); } text(s, x, y + 2, '2', 2); text(s, x, y, c, 2); };
@@ -1174,17 +1204,18 @@ function draw() {
   }
   if (state === 'wave') { if (bonusOn()) drawBonus(low); else karaoke(low + 11); drawParty(R); }
   else if (state === 'play') {
-    if (time - iceT < .9) { const k = time - iceT < .06 ? 1 : 2; ribbon('CONGELOU!', low, k, 0, Math.floor(time * 12) % 2 ? 'c' : '7'); }
+    if (time - faultT < .8 && person(index).two) ribbon('DEFEITO!', low, time - faultT < .06 ? 1 : 2, 0, Math.floor(time * 12) % 2 ? 'a' : '7');
+    else if (time - iceT < .9) { const k = time - iceT < .06 ? 1 : 2; ribbon('CONGELOU!', low, k, 0, Math.floor(time * 12) % 2 ? 'c' : '7'); }
     else if (time - oilT < .9) { const k = time - oilT < .06 ? 1 : 2; ribbon(fast ? 'ACELEROU!' : 'DERRETEU!', low, k, 0, Math.floor(time * 12) % 2 ? 'a' : '7'); }
     else if (bonusOn()) drawBonus(low); else karaoke(low + 11);
-    if (person(index).two) center(usedTouch ? 'DOIS CHAPÉUS! PUXE P/ CIMA' : 'DOIS CHAPÉUS! SETA P/ CIMA', low + 24, 'e');
+    if (person(index).two) center(usedTouch ? 'CAIU UM A MAIS! PUXE P/ CIMA' : 'CAIU UM A MAIS! SETA P/ CIMA', low + 24, 'e');
     else if (person(index).can && !person(index).oil && !ice) center(usedTouch ? 'ÓLEO! PARA O LADO: DESCARTAR' : 'ÓLEO! SETA P/ O LADO: DESCARTAR', low + 24, '9');
     else if (ice) { drawIce(); if (time % .5 < .36) center(usedTouch ? 'DESLIZE P/ CIMA: CONGELAR' : 'SETA P/ CIMA: CONGELAR', low + 24, 'c'); }
     else if (slowing) drawSlowBar(low);
     else if (fast) drawFastBar(low);
     else if (score < 4) {       // dicas só no começo
       const hat = person(index).hat;
-      center(usedTouch ? (hat ? 'DESLIZE PARA O LADO' : 'DESLIZE P/ CIMA OU BAIXO') : (hat ? 'SETA DIREITA: PASSAR' : 'SETA BAIXO OU X: CHAPÉU'), low + 24, '7');
+      center(usedTouch ? (hat ? 'DESLIZE PARA O LADO' : 'DESLIZE PARA BAIXO') : (hat ? 'SETA DIREITA: PASSAR' : 'SETA BAIXO OU X: CHAPÉU'), low + 24, '7');
     }
   } else {
     if (time - overAt > hold()) board(R);      // antes disso dá para ver o erro (ou o choro)
@@ -1231,9 +1262,12 @@ function update(dt) {
       const p = person(index);
       if (p.pull && time - p.pull > .4) next();
       if (p.put > 0 && p.landed && time - p.put > 0.3) next();       // ganhou gorro: sai pulando sozinho
-      updateIce(dt); updateOil(dt); react += dt;
+      updateIce(dt); updateOil(dt);
+      const q = person(index), stuck = faulting(q);      // o relógio para enquanto a garra falha
+      if (q.glitch && react >= FAULT_AT) malfunction(q);
+      if (!stuck) react += dt; else if (q.two) react = 0;
       if (person(index).oil && time - person(index).oil > .4) next();
-      if ((clock += dt) >= limit()) next('PASSOU SEM CHAPÉU!');   // a roda andou sozinha
+      if ((clock += stuck ? 0 : dt) >= limit()) next('PASSOU SEM CHAPÉU!');   // a roda andou sozinha
     }
     if (state === 'wave') {}                            // acabou de fechar a encomenda
     else if (state === 'over' && !person(index).hat) {       // sem chapéu, sai chorando pela esquerda

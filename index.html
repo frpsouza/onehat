@@ -39,7 +39,7 @@ canvas.vec{image-rendering:auto}
 <script>
 'use strict';
 // ---------- Ajustes de jogo ----------
-const VERSION = 'V36';                                      // aparece na abertura; aumentar a cada publicação
+const VERSION = 'V37';                                      // aparece na abertura; aumentar a cada publicação
 const HAT_CHANCE = 0.42;                                   // chance de já vir de chapéu
 const timeLimit = s => Math.max(0.8, 4 * 0.96 ** s);       // segundos que o carrossel leva por personagem
 const TICKS = 4;                                           // tic-tacs por personagem
@@ -570,11 +570,12 @@ function drawArrow(x, y, dx, dy, c) {      // seta 7x7 centrada em x, y
   for (let i = 0; i < 4; i++) dx ? g.fillRect(x + dx * (3 - i), y - i, 1, 1 + i * 2) : g.fillRect(x - i, y + dy * (3 - i), 1 + i * 2, 1);
   dx ? g.fillRect(x - (dx > 0 ? 3 : 0), y - 1, 4, 3) : g.fillRect(x - 1, y - (dy > 0 ? 3 : 0), 3, 4);
 }
+const promptX = p => (W - textW(p) - 4 - textW('DEMO') - 6) / 2;      // convite e etiqueta DEMO centralizados juntos (modo VEC)
 function drawDemo(R, low) {
   const d = demoStep(demoN), t = time - demoAt, span = d.fast ? .3 : .5, f = clamp((t - d.at + span) / span, 0, 1);
   center(d.say[0], low + 13, d.bad ? '8' : 'e'); center(!usedTouch && d.say[2] || d.say[1], low + 23, '7');
   if (d.fast) for (let i = 0; i < 3; i++) for (const s of [-1, 1]) if ((Math.floor(time * 10) + i) % 3) g.drawImage(BOLT, Math.round(W / 2 + s * (36 + i * 7)) - 2, low + 16);
-  if (time % 1 < .7) { g.fillStyle = PAL[8]; const w = textW('DEMO') + 6, x = smoothText() ? Math.min(W - w - 2, W / 2 + textW('TOQUE PARA JOGAR') / 2 + 4) : Math.round(W / 2 + 37); if (vec) rr(g, x, low - 2, w, 9.4, 2, '8'); else g.fillRect(x, low - 2, w, 9); text('DEMO', x + 3, low, '7'); }
+  if (time % 1 < .7) { g.fillStyle = PAL[8]; const w = textW('DEMO') + 6, p = usedTouch ? 'TOQUE PARA JOGAR' : 'ENTER PARA JOGAR', x = smoothText() ? promptX(p) + textW(p) + 4 : Math.round(W / 2 + 37); if (vec) rr(g, x, low - 2, w, 9.4, 2, '8'); else g.fillRect(x, low - 2, w, 9); text('DEMO', x + 3, low, '7'); }
   if (d.part && t > d.at - span && t < d.at + .75) {        // mostra qual controle o elfo usa e o que ele aciona
     const lever = d.part === 'ALAVANCA', px = Math.round(R.ex) + 22, tx = px + (lever && !R.under ? 19 : 24), ty = R.ef - (lever ? 28 : 13), w = textW(d.part) + 6, lit = Math.floor(time * 8) % 2;
     g.fillStyle = PAL.a; g.fillRect(tx - 1, ty - 1, w + 2, 11); g.fillStyle = PAL[0]; g.fillRect(tx, ty, w, 9); text(d.part, tx + 3, ty + 2, lit ? 'a' : '7');
@@ -1445,7 +1446,7 @@ function draw() {
     if (bossT() > 1.6 && !bossSink()) {}                // o balão do Noel toma o lugar do título
     else if (W >= 200 && !R.under) { const o = Math.min(98, W / 2 - 46); big('EVERYBODY', W / 2 - o, 24, '7', true); big('GETS A HAT', W / 2 + o, 24, '8', true); }      // tela larga: um de cada lado da garra
     else { const tight = R.rail < top + 30; big('EVERYBODY', W / 2, tight ? 1 : top, '7'); big('GETS A HAT', W / 2, tight ? 12 : top + 13, '8'); }
-    if (time % 1 < 0.7) center(usedTouch ? 'TOQUE PARA JOGAR' : 'ENTER PARA JOGAR', low, 'a');
+    if (time % 1 < 0.7) { const p = usedTouch ? 'TOQUE PARA JOGAR' : 'ENTER PARA JOGAR'; if (smoothText()) text(p, promptX(p), low, 'a'); else center(p, low, 'a'); }
     drawDemo(R, low);
     center(VERSION, H - 9, 'd');
     return;

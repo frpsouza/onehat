@@ -39,7 +39,7 @@ canvas.vec{image-rendering:auto}
 <script>
 'use strict';
 // ---------- Ajustes de jogo ----------
-const VERSION = 'V33';                                      // aparece na abertura; aumentar a cada publicação
+const VERSION = 'V34';                                      // aparece na abertura; aumentar a cada publicação
 const HAT_CHANCE = 0.42;                                   // chance de já vir de chapéu
 const timeLimit = s => Math.max(0.8, 4 * 0.96 ** s);       // segundos que o carrossel leva por personagem
 const TICKS = 4;                                           // tic-tacs por personagem
@@ -667,7 +667,7 @@ function drawPack(R) {               // saco e bonecos pulando para dentro
   });
   g.drawImage(SACK, X, base - h, w, h);
   if (drop >= 1) for (const s of [-1, 1]) {                    // luvas segurando a boca do saco
-    if (vec) { const X = cx + s * w / 2; cc(g, X, base - h + 1.5, 4, '5', INK, .9); rr(g, X - 4.5, base - h - 5, 9, 4, 2, '7', INK, .9); continue; }
+    if (vec) { const X = cx + s * w / 2; cc(g, X, base - h + 1.5, 4.3, '5'); rr(g, X - 4.8, base - h - 5, 9.6, 4.4, 2.2, '6'); rr(g, X - 4.8, base - h - 5.4, 9.6, 3.8, 1.9, '7'); continue; }
     g.fillStyle = PAL[7]; g.fillRect(Math.round(cx + s * (w / 2)) - 4, base - h - 4, 8, 3); g.fillStyle = PAL[0]; g.fillRect(Math.round(cx + s * (w / 2)) - 3, base - h - 1, 7, 7);
   }
 }
@@ -942,13 +942,15 @@ let vec = false, vecAsked = false, vecOk = 0, S = 1;      // S = pixels reais po
 try { vec = localStorage.getItem('hat-mode') === 'vec'; } catch {}
 const isVec = sprite => vec && !!sprite.vec;
 Object.defineProperty(CAST[2], 'sit', {get: () => isVec(CAST[2].img) ? 5 : 0});      // no desenho vetorial, o gorro do coelho veste as orelhas
-function limb(c, x1, y1, x2, y2, th) {       // braço arredondado com contorno, para combinar com os desenhos vetoriais
-  g.lineCap = 'round'; for (const [col, w] of [[PAL[1], th + 1.6], [PAL[c] || c, th]]) { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2 + .01, y2); g.stroke(); }
+function limb(c, x1, y1, x2, y2, th, line = true) {       // braço arredondado; line = com contorno, como o do elfo
+  g.lineCap = 'round'; for (const [col, w] of [[PAL[1], th + 1.6], [PAL[c] || c, th]].slice(line ? 0 : 1)) { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2 + .01, y2); g.stroke(); }
 }
 function noelArms(cx, y, w, k, swing) {      // atrás do corpo, saindo dos ombros
   for (const s of [-1, 1]) {
     const x = cx + s * (w / 2 + .6 * k), top = y + 16 * k + swing(s);
-    limb('8', cx + s * (w / 2 - 3.5 * k), y + 27 * k, x, top + 2 * k, 4.6 * k); limb('5', x, top - 2.6 * k, x, top - 2.6 * k, 4.6 * k); limb('7', x - 1.8 * k, top + .6 * k, x + 1.8 * k, top + .6 * k, 1.8 * k);
+    // sem contorno e em duas cores chapadas, como o Noel
+    limb(s < 0 ? '8' : '2', cx + s * (w / 2 - 3.5 * k), y + 27 * k, x, top + 2 * k, 5.4 * k, false); if (s > 0) limb('8', cx + s * (w / 2 - 4.2 * k), y + 26.6 * k, x - .8 * k, top + 2 * k, 3.8 * k, false);
+    limb('5', x, top - 2.6 * k, x, top - 2.6 * k, 5 * k, false); limb('6', x - 1.9 * k, top + 1.1 * k, x + 1.9 * k, top + 1.1 * k, 2 * k, false); limb('7', x - 1.9 * k, top + .5 * k, x + 1.9 * k, top + .5 * k, 2 * k, false);
   }
 }
 const rawDraw = g.drawImage.bind(g);

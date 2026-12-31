@@ -24,17 +24,22 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:pi
 #snd svg{display:block;width:24px;height:24px;margin:auto;fill:#fff1e8}
 #snd[aria-pressed=false] .on{display:none}
 #snd:focus-visible{outline:3px solid #ffec27;outline-offset:-6px}
+#mode{position:fixed;left:0;bottom:0;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#mode[hidden]{display:none}
+#mode:focus-visible{outline:3px solid #ffec27;outline-offset:-3px}
+canvas.vec{image-rendering:auto}
 #live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 </style>
 </head>
 <body>
 <canvas id="c" role="img" aria-label="Jogo Everybody gets a hat. Você é o elfo que cuida da esteira. Seta para o lado passa o boneco, seta para baixo ou X coloca um chapéu, seta para cima tira um chapéu."></canvas>
 <button id="snd" type="button" aria-label="Som" aria-pressed="true"><svg viewBox="0 0 8 8" shape-rendering="crispEdges"><path d="M0 3h2V2h1V1h1v6H3V6H2V5H0z"/><path class="on" d="M5 3h1v2H5zM7 2h1v4H7z"/></svg></button>
+<button id="mode" type="button" role="switch" aria-label="Gráficos vetoriais" aria-checked="false"></button>
 <div id="live" aria-live="polite"></div>
 <script>
 'use strict';
 // ---------- Ajustes de jogo ----------
-const VERSION = 'V30';                                      // aparece na abertura; aumentar a cada publicação
+const VERSION = 'V31';                                      // aparece na abertura; aumentar a cada publicação
 const HAT_CHANCE = 0.42;                                   // chance de já vir de chapéu
 const timeLimit = s => Math.max(0.8, 4 * 0.96 ** s);       // segundos que o carrossel leva por personagem
 const TICKS = 4;                                           // tic-tacs por personagem
@@ -869,13 +874,14 @@ addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (naming()) {
-    if (k === 'Enter' && e.target === snd) return;
+    if (k === 'Enter' && (e.target === snd || e.target === modeBtn)) return;
     const c = k.normalize('NFD')[0].toUpperCase(), key = k === 'Backspace' ? '<' : k === 'Enter' ? 'OK' : k.length === 1 && /[A-Z]/.test(c) ? c : '';
     if (key) { e.preventDefault(); if (!e.repeat) { wake(); usedTouch = false; pressKey(key); } }
     return;
   }
   if (k === 'm') { if (!e.repeat) toggleSound(); return; }
-  if ((k === 'Enter' || k === ' ') && e.target === snd) return;
+  if (k === 'v' && canSwitch()) { if (!e.repeat) modeBtn.click(); return; }
+  if ((k === 'Enter' || k === ' ') && (e.target === snd || e.target === modeBtn)) return;
   const a = {ArrowRight: 'next', ArrowLeft: 'next', ArrowDown: 'hat', ArrowUp: 'up', x: 'hat', Enter: 'go', ' ': 'go'}[k];
   if (!a) return;
   e.preventDefault(); if (e.repeat) return;
@@ -906,15 +912,59 @@ const snd = document.getElementById('snd');
 function toggleSound() { sound = !sound; snd.setAttribute('aria-pressed', sound); }
 snd.addEventListener('click', () => { wake(); toggleSound(); });
 
+// ---------- Modo de gráficos: PIX (sprites em texto deste arquivo) ou VEC (arquivos SVG da pasta art/) ----------
+// Para pôr ou trocar um desenho do modo VEC basta gravar o arquivo em art/. O que faltar continua em pixels.
+const VEC_ART = [
+  ...['neve', 'presente', 'coelho', 'monstro', 'estrela', 'arvore', 'pinguim', 'gnomo', 'rena', 'biscoito', 'gato'].map((n, i) => [`boneco-${String(i).padStart(2, '0')}-${n}`, CAST[i].img]),
+  ['chapeu-vermelho', HATS[8]], ['chapeu-azul', HATS.c], ['chapeu-verde', HATS.b], ['chapeu-rosa', HATS.e],
+  ['elfo', ELF], ['noel-bravo', NOEL], ['noel-feliz', HOHO], ['noel-andando-1', NICK[0]], ['noel-andando-2', NICK[1]],
+  ['saco-fundo', SACK_BACK], ['saco-frente', SACK], ['saco-fechado', SACK_SHUT], ['saco-mini', MINI],
+  ['treno', SLEIGH], ['rena-voando-1', DEER[0]], ['rena-voando-2', DEER[1]],
+  ['lata-oleo', CAN.img], ['floco-gelo', FLAKE], ['mao', HAND],
+  ...['estrela', 'bengala', 'floco', 'sino', 'bola', 'presente', 'azevinho'].map((n, i) => ['enfeite-' + n, DECO[i]]),
+];
+let vec = false, vecAsked = false, vecOk = 0, S = 1;      // S = pixels reais por unidade do jogo (1 no modo PIX)
+try { vec = localStorage.getItem('hat-mode') === 'vec'; } catch {}
+const rawDraw = g.drawImage.bind(g);
+g.drawImage = (im, x, y, w = im.width, h = im.height) => {      // troca o sprite pelo SVG quando houver
+  if (!vec || !im.vec) return rawDraw(im, x, y, w, h);
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; rawDraw(im.vec, x, y, w, h); g.imageSmoothingEnabled = false;
+};
+function raster(sprite) {  // SVG já na resolução da tela, com folga para quem aparece ampliado
+  const c = document.createElement('canvas'), k = S * 3; c.width = sprite.width * k; c.height = sprite.height * k;
+  try { c.getContext('2d').drawImage(sprite.svg, 0, 0, c.width, c.height); sprite.vec = c; } catch { sprite.vec = null; }
+}
+function loadVec() {
+  if (vecAsked) return; vecAsked = true;
+  for (const [name, sprite] of VEC_ART) { const im = new Image(); im.onload = () => { sprite.svg = im; raster(sprite); vecOk++; }; im.src = `art/${name}.svg?${VERSION}`; }
+}
+const modeBtn = document.getElementById('mode');
+function setMode(v) {
+  vec = v; modeBtn.setAttribute('aria-checked', v); cv.classList.toggle('vec', v); if (v) loadVec();
+  try { localStorage.setItem('hat-mode', v ? 'vec' : 'pix'); } catch {}
+  resize(); fill();
+}
+modeBtn.addEventListener('click', () => { wake(); setMode(!vec); tone(vec ? 990 : 660, .08, 'square', .05); });
+const canSwitch = () => state === 'title' || state === 'intro';
+function drawSwitch() {    // chave no canto de baixo; o botão invisível por cima dela recebe o toque
+  const y = H - 12, x = 3;
+  g.fillStyle = PAL[7]; g.fillRect(x - 1, y - 1, 38, 11); g.fillStyle = PAL[0]; g.fillRect(x, y, 36, 9);
+  g.fillStyle = PAL[vec ? 'c' : 'b']; g.fillRect(x + (vec ? 18 : 0), y, 18, 9);
+  text('PIX', x + 4, y + 2, vec ? '5' : '0'); text('VEC', x + 22, y + 2, vec ? '0' : '5');
+  if (vec) { const m = `ARTE ${vecOk}/${VEC_ART.length}`; text(m, W - textW(m) - 3, y + 2, 'd'); }
+}
+
 // ---------- Desenho ----------
 function resize() {
   const r = window.devicePixelRatio || 1, w = Math.max(1, innerWidth * r), h = Math.max(1, innerHeight * r);
   const k = Math.max(1, Math.floor(Math.min(w / 128, h / 176)));
   W = Math.ceil(w / k); H = Math.ceil(h / k);
-  cv.width = W; cv.height = H;
+  S = vec ? Math.min(k, 6) : 1; cv.width = W * S; cv.height = H * S;
+  modeBtn.style.width = 42 * k / r + 'px'; modeBtn.style.height = Math.max(44, 14 * k / r) + 'px';
+  if (vec) for (const [, sprite] of VEC_ART) if (sprite.svg) raster(sprite);
   cv.style.width = W * k / r + 'px'; cv.style.height = H * k / r + 'px';
 }
-addEventListener('resize', () => { resize(); fill(); }); resize();
+addEventListener('resize', () => { resize(); fill(); }); cv.classList.toggle('vec', vec); modeBtn.setAttribute('aria-checked', vec); if (vec) loadVec(); resize();
 
 // Cenário: a fábrica do Papai Noel. O que não se mexe é desenhado uma vez só, em `scene`
 const flakes = Array.from({length: 14}, () => ({x: Math.random(), y: Math.random(), v: 5 + Math.random() * 8, w: Math.random() * 6}));
@@ -1156,7 +1206,7 @@ function karaoke(y) {      // bolinha pulando na letra, no ritmo da música
   g.fillRect(X - 1, Y - 2, 3, 5); g.fillRect(X - 2, Y - 1, 5, 3);
 }
 function draw() {
-  g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false;
+  g.setTransform(S, 0, 0, S, 0, 0); g.imageSmoothingEnabled = false;
   if (shake > 0) g.translate(Math.round((Math.random() - .5) * 6), Math.round((Math.random() - .5) * 6));
   if (state === 'sleigh') return drawSleigh();
   if (state === 'intro') return drawIntro();
@@ -1290,7 +1340,7 @@ fill();
 if (preview) { wave = SLEIGH_EVERY; startSleigh(); } else startIntro();
 let prev = performance.now();
 requestAnimationFrame(function loop(now) {
-  update(clamp((now - prev) / 1000, 0, 0.05)); prev = now; draw();
+  update(clamp((now - prev) / 1000, 0, 0.05)); prev = now; draw(); if (canSwitch()) drawSwitch(); modeBtn.hidden = !canSwitch();
   requestAnimationFrame(loop);
 });
 </script>
